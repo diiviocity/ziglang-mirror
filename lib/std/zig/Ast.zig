@@ -555,6 +555,18 @@ pub fn renderError(tree: Ast, parse_error: Error, w: *Writer) Writer.Error!void 
         .var_const_decl => {
             return w.writeAll("use 'var' or 'const' to declare variable");
         },
+        .extra_for_capture => {
+            return w.writeAll("extra capture in for loop");
+        },
+        .for_input_not_captured => {
+            return w.writeAll("for input is not captured");
+        },
+        .ambiguous_operator_precedence => {
+            return w.writeAll("ambiguous operator precedence; use parentheses to disambiguate");
+        },
+        .illegal_chained_operators => {
+            return w.writeAll("repetition of non-chainable operators; please use parentheses if this is intended");
+        },
 
         .invalid_byte => {
             const tok_slice = tree.source[tree.tokens.items(.start)[parse_error.token]..];
@@ -2893,6 +2905,10 @@ pub const Error = struct {
         expected_var_const,
         wrong_equal_var_decl,
         var_const_decl,
+        extra_for_capture,
+        for_input_not_captured,
+        ambiguous_operator_precedence,
+        illegal_chained_operators,
 
         zig_style_container,
         previous_field,

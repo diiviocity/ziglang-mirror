@@ -1512,7 +1512,7 @@ fn expectAssignExpr(p: *Parse) !Node.Index {
 }
 
 fn parseExpr(p: *Parse) Error!?Node.Index {
-    return p.parseExprPrecedence(0);
+    return p.parseExprPrecedence(.start);
 }
 
 fn expectExpr(p: *Parse) Error!Node.Index {
@@ -1524,67 +1524,214 @@ const Assoc = enum {
     none,
 };
 
-const OperInfo = struct {
-    prec: i8,
-    tag: Node.Tag,
+const PrecClass = struct {
+    group: Group,
     assoc: Assoc = Assoc.left,
+
+    const Group = enum {
+        const num_distinct = std.meta.fieldNames(Group).len;
+
+        arithmetic_product_chainable,
+        arithmetic_product_nonchainable,
+        arithmetic_sum,
+
+        bitwise_shift,
+        bitwise_product,
+        bitwise_xor,
+        bitwise_sum,
+
+        comparison,
+
+        logical_product,
+        logical_sum,
+
+        coercion,
+
+        root,
+
+        /// For this to work correctly we require that all subgroups are strictly adjacent
+        /// Major groups are defined by the first text before an underscore
+        const Major: type = b: {
+            var major_names: []const []const u8 = &.{};
+            for (std.meta.fieldNames(Group)) |fieldname| {
+                var major_name: []const u8 = fieldname[0..];
+                for (fieldname, 0..) |c, i| {
+                    if (c == '_') {
+                        major_name = fieldname[0..i];
+                        break;
+                    }
+                }
+                if (major_names.len == 0 or !std.mem.eql(u8, major_name, major_names[major_names.len - 1])) {
+                    major_names = major_names ++ &[1][]const u8{major_name};
+                }
+            }
+
+            const IntType = std.math.IntFittingRange(0, major_names.len - 1);
+            var values: [major_names.len]IntType = undefined;
+            for (0..major_names.len) |i| values[i] = i;
+
+            break :b @Enum(
+                IntType,
+                .exhaustive,
+                major_names,
+                &values,
+            );
+        };
+    };
+
+    pub const start: PrecClass = .{ .group = .root };
+
+    pub const Rel = enum(i2) {
+        lt = -1,
+        eq = 0,
+        gt = 1,
+
+        fn inverted(self: Rel) Rel {
+            return @enumFromInt(-@intFromEnum(self));
+        }
+    };
+
+    const PrecedenceArray = [Group.num_distinct][Group.num_distinct]?Rel;
+
+    fn setMajorRelation(prec_array: *PrecedenceArray, major_a: Group.Major, rel: Rel, major_b: Group.Major) void {
+        for (std.meta.fieldNames(Group), 0..) |fieldname_i, i| {
+            if (!std.mem.startsWith(u8, fieldname_i, @tagName(major_a))) continue;
+
+            for (std.meta.fieldNames(Group), 0..) |fieldname_j, j| {
+                if (!std.mem.startsWith(u8, fieldname_j, @tagName(major_b))) continue;
+
+                prec_array.*[i][j] = rel;
+            }
+        }
+    }
+
+    fn setMinorRelation(prec_array: *PrecedenceArray, minor_a: Group, rel: Rel, minor_b: Group) void {
+        prec_array.*[@intFromEnum(minor_a)][@intFromEnum(minor_b)] = rel;
+    }
+
+    /// Arithmetic_* > Coercion
+    /// Bitwise_* > Coercion
+    /// Coercion > Comparison > Logical_* > Root
+    ///
+    /// *_Product > *_Sum
+    /// Bitwise_Shift > Bitwise_Product
+    ///
+    /// order[y][x] --> y cmp x
+    const precedence_ordering = b: {
+        @setEvalBranchQuota(20_000);
+        const major_greater_than_relations = [_][2]Group.Major{
+            .{ .arithmetic, .coercion },
+            .{ .bitwise, .coercion },
+            .{ .coercion, .comparison },
+            .{ .comparison, .logical },
+            .{ .logical, .root },
+        };
+
+        var order: PrecedenceArray = @splat(@splat(null));
+
+        for (major_greater_than_relations) |relation| {
+            setMajorRelation(&order, relation[0], .gt, relation[1]);
+        }
+
+        setMinorRelation(&order, .arithmetic_product_chainable, .eq, .arithmetic_product_nonchainable);
+        setMinorRelation(&order, .arithmetic_product_nonchainable, .gt, .arithmetic_sum);
+        setMinorRelation(&order, .arithmetic_product_chainable, .gt, .arithmetic_sum);
+        //We have to add both >'s here since the Transative Order computer doesnt know that a == b > c --> a > c
+
+        setMinorRelation(&order, .bitwise_shift, .gt, .bitwise_product);
+        setMinorRelation(&order, .bitwise_product, .gt, .bitwise_sum);
+
+        setMinorRelation(&order, .logical_product, .gt, .logical_sum);
+
+        computeTransativeOrdering(&order);
+        break :b order;
+    };
+
+    pub fn cmp(lhs: PrecClass, rhs: PrecClass) ?Rel {
+        return PrecClass.precedence_ordering[@intFromEnum(lhs.group)][@intFromEnum(rhs.group)];
+    }
+
+    fn computeTransativeOrdering(order: *PrecedenceArray) void {
+        for (0..Group.num_distinct) |i| for (0..Group.num_distinct) |j| for (0..Group.num_distinct) |k| {
+            if (order[i][k] == order[k][j] and order[i][k] != null) order[i][j] = order[i][k];
+        };
+        for (0..Group.num_distinct) |i| for (0..Group.num_distinct) |j| {
+            if (i == j) order[i][j] = .eq;
+            if (order[i][j] == null and order[j][i] != null) order[i][j] = order[j][i].?.inverted();
+        };
+    }
 };
 
-// A table of binary operator information. Higher precedence numbers are
-// stickier. All operators at the same precedence level should have the same
-// associativity.
-const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec = -1, .tag = Node.Tag.root }, 0, .{
-    .keyword_or = .{ .prec = 10, .tag = .bool_or },
+const OperInfo = struct {
+    prec: PrecClass,
+    tag: Node.Tag,
+};
 
-    .keyword_and = .{ .prec = 20, .tag = .bool_and },
+const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec = .start, .tag = Node.Tag.root }, 0, .{
+    //zig-fmt: off
+    .keyword_or = .{ .prec = .{ .group = .logical_sum }, .tag = .bool_or },
 
-    .equal_equal = .{ .prec = 30, .tag = .equal_equal, .assoc = Assoc.none },
-    .bang_equal = .{ .prec = 30, .tag = .bang_equal, .assoc = Assoc.none },
-    .angle_bracket_left = .{ .prec = 30, .tag = .less_than, .assoc = Assoc.none },
-    .angle_bracket_right = .{ .prec = 30, .tag = .greater_than, .assoc = Assoc.none },
-    .angle_bracket_left_equal = .{ .prec = 30, .tag = .less_or_equal, .assoc = Assoc.none },
-    .angle_bracket_right_equal = .{ .prec = 30, .tag = .greater_or_equal, .assoc = Assoc.none },
+    .keyword_and = .{ .prec = .{ .group = .logical_product }, .tag = .bool_and },
 
-    .ampersand = .{ .prec = 40, .tag = .bit_and },
-    .caret = .{ .prec = 40, .tag = .bit_xor },
-    .pipe = .{ .prec = 40, .tag = .bit_or },
-    .keyword_orelse = .{ .prec = 40, .tag = .@"orelse" },
-    .keyword_catch = .{ .prec = 40, .tag = .@"catch" },
+    .equal_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .equal_equal },
+    .bang_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .bang_equal },
+    .angle_bracket_left = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .less_than },
+    .angle_bracket_right = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .greater_than },
+    .angle_bracket_left_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .less_or_equal },
+    .angle_bracket_right_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .greater_or_equal },
 
-    .angle_bracket_angle_bracket_left = .{ .prec = 50, .tag = .shl },
-    .angle_bracket_angle_bracket_left_pipe = .{ .prec = 50, .tag = .shl_sat },
-    .angle_bracket_angle_bracket_right = .{ .prec = 50, .tag = .shr },
+    .ampersand = .{ .prec = .{ .group = .bitwise_product }, .tag = .bit_and },
+    .caret = .{ .prec = .{ .group = .bitwise_xor }, .tag = .bit_xor },
+    .pipe = .{ .prec = .{ .group = .bitwise_sum }, .tag = .bit_or },
 
-    .plus = .{ .prec = 60, .tag = .add },
-    .minus = .{ .prec = 60, .tag = .sub },
-    .plus_plus = .{ .prec = 60, .tag = .array_cat },
-    .plus_percent = .{ .prec = 60, .tag = .add_wrap },
-    .minus_percent = .{ .prec = 60, .tag = .sub_wrap },
-    .plus_pipe = .{ .prec = 60, .tag = .add_sat },
-    .minus_pipe = .{ .prec = 60, .tag = .sub_sat },
+    .keyword_orelse = .{ .prec = .{ .group = .coercion }, .tag = .@"orelse" },
+    .keyword_catch = .{ .prec = .{ .group = .coercion }, .tag = .@"catch" },
 
-    .pipe_pipe = .{ .prec = 70, .tag = .merge_error_sets },
-    .asterisk = .{ .prec = 70, .tag = .mul },
-    .slash = .{ .prec = 70, .tag = .div },
-    .percent = .{ .prec = 70, .tag = .mod },
-    .asterisk_percent = .{ .prec = 70, .tag = .mul_wrap },
-    .asterisk_pipe = .{ .prec = 70, .tag = .mul_sat },
+    .angle_bracket_angle_bracket_left = .{ .prec = .{ .group = .bitwise_shift }, .tag = .shl },
+    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift }, .tag = .shl_sat },
+    .angle_bracket_angle_bracket_right = .{ .prec = .{ .group = .bitwise_shift }, .tag = .shr },
+
+    .plus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add },
+    .minus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub },
+    .plus_plus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .array_cat },
+    .plus_percent = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add_wrap },
+    .minus_percent = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub_wrap },
+    .plus_pipe = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add_sat },
+    .minus_pipe = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub_sat },
+
+    .pipe_pipe = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .merge_error_sets },
+    .asterisk = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .mul },
+    .slash = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .div },
+    .asterisk_percent = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .mul_wrap },
+    .asterisk_pipe = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .mul_sat },
+
+    .percent = .{ .prec = .{ .group = .arithmetic_product_nonchainable, .assoc = Assoc.none }, .tag = .mod },
+    //zig-fmt: on
 });
 
-fn parseExprPrecedence(p: *Parse, min_prec: i32) Error!?Node.Index {
-    assert(min_prec >= 0);
+fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass) Error!?Node.Index {
     var node = try p.parsePrefixExpr() orelse return null;
-
-    var banned_prec: i8 = -1;
 
     while (true) {
         const tok_tag = p.tokenTag(p.tok_i);
-        const info = operTable[@as(usize, @intCast(@backingInt(tok_tag)))];
-        if (info.prec < min_prec) {
+        const info = operTable[@as(usize, @intCast(@intFromEnum(tok_tag)))];
+        const rel = info.prec.cmp(min_exc_prec) orelse return p.fail(.ambiguous_operator_precedence);
+
+        if (rel == .lt) {
             break;
         }
-        if (info.prec == banned_prec) {
-            return p.fail(.chained_comparison_operators);
+
+        if (min_exc_prec.group == info.prec.group and min_exc_prec.assoc == .none and info.prec.assoc == .none) {
+            //Special cased check to maintain the old more helpful error for chained comparisons.
+            if (info.prec.group == .comparison) {
+                return p.fail(.chained_comparison_operators);
+            } else {
+                return p.fail(.illegal_chained_operators);
+            }
+        }
+
+        if (rel == .eq) {
+            break;
         }
 
         const oper_token = p.nextToken();
@@ -1592,6 +1739,10 @@ fn parseExprPrecedence(p: *Parse, min_prec: i32) Error!?Node.Index {
         if (tok_tag == .keyword_catch) {
             _ = try p.parsePayload();
         }
+        const rhs = try p.parseExprPrecedence(info.prec) orelse {
+            try p.warn(.expected_expr);
+            return node;
+        };
 
         // Check for whitespace error before parsing the rhs to facilitate fuzzing.
         // Consider the case where there is a mismatched whitespace error but the rhs
@@ -1624,10 +1775,6 @@ fn parseExprPrecedence(p: *Parse, min_prec: i32) Error!?Node.Index {
             .main_token = oper_token,
             .data = .{ .node_and_node = .{ node, rhs } },
         });
-
-        if (info.assoc == Assoc.none) {
-            banned_prec = info.prec;
-        }
     }
 
     return node;
