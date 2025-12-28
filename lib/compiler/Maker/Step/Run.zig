@@ -638,7 +638,7 @@ const FuzzTestRunner = struct {
             .stdin_vec = undefined,
             .stdout_vec = undefined,
             .stderr_vec = undefined,
-            .progress_node = undefined,
+            .progress_node = .none,
         });
         for (0.., instances) |id, *instance| {
             errdefer for (instances[0..id]) |*spawned| {
@@ -1127,6 +1127,9 @@ fn evalZigTest(
     const io = graph.io;
     const step = maker.stepByIndex(run_index);
 
+    const tests_progress_node = progress_node.start("Tests", 0);
+    defer tests_progress_node.end();
+
     // We will update this every time a child runs.
     step.result_peak_rss = 0;
 
@@ -1162,7 +1165,7 @@ fn evalZigTest(
             run_index,
             maker,
             &child,
-            progress_node,
+            tests_progress_node,
             &multi_reader,
             &test_metadata,
             &test_results,
