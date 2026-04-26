@@ -1751,7 +1751,7 @@ const usage =
     \\Options:
     \\  -h, --help                         Print this help and exit
     \\  --all-headers                      Alias for --file-headers --linker-member=2 --member-headers --section-headers --relocs --symbols
-    \\  --exports[=sort]                   Display exported symbols. 
+    \\  --exports[=sort]                   Display exported symbols.
     \\                                     In the case of COFF import libraries, displays the symbol list and import headers.
     \\                                     Specify =sort to optionally sort the import headers by symbol name.
     \\  --file-headers                     Display file-format specific headers
@@ -1760,7 +1760,7 @@ const usage =
     \\  --member-headers                   Display archive member headers
     \\  --elements=[e1],[e2],-[e3],...     Select which formatting elements are displayed. Intended for snapshot testing.
     \\      file-type                      File type summary
-    \\      header-name                    Name that precedes a header block     
+    \\      header-name                    Name that precedes a header block
     \\      member-path                    Display full member paths. If removed, only basenames will be used.
     \\      newlines                       Newlines between output sections
     \\      table-header                   Table headers with column names
