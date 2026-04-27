@@ -24,12 +24,12 @@ export fn entry5(x: u32) u32 {
 
 // error
 //
-// :3:24: error: non-packed struct 'tmp.S1' does not have a backing integer
+// :3:24: error: non-bitpack struct 'tmp.S1' does not have a backing integer
 // :1:19: note: struct declared here
-// :8:24: error: non-packed union 'tmp.U1' does not have a backing integer
+// :8:24: error: non-bitpack union 'tmp.U1' does not have a backing integer
 // :8:24: note: untagged union 'tmp.U1' does not have an enum tag with a backing integer
 // :6:19: note: union declared here
-// :12:24: error: expected enum, tagged union, packed union or packed struct, found 'u32'
+// :12:24: error: expected enum, tagged union, bitpack union or bitpack struct, found 'u32'
 // :17:24: error: @backingInt is ambiguous for type 'tmp.S2'
 // :15:20: note: backing integer type of struct is inferred
 // :15:20: note: consider explicitly specifying the backing integer type

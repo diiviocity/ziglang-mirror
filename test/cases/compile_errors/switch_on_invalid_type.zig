@@ -86,9 +86,9 @@ export fn entry13() void {
 // :1:19: note: consider 'union(enum)' here
 // :10:13: error: switch on union with no attached enum
 // :8:21: note: consider 'union(enum)' here
-// :17:13: error: switch on non-packed struct
+// :17:13: error: switch on non-bitpack struct
 // :15:20: note: struct declared here
-// :24:13: error: switch on non-packed struct
+// :24:13: error: switch on non-bitpack struct
 // :22:29: note: struct declared here
 // :30:13: error: switch on type '[]const u16'
 // :36:13: error: switch on type '[3]u16'
