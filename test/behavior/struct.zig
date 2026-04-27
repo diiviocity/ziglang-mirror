@@ -42,7 +42,7 @@ const StructWithFields = struct {
     }
 };
 
-test "non-packed struct has fields padded out to the required alignment" {
+test "non-bitpack struct has fields padded out to the required alignment" {
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest;
 
     const foo = StructWithFields{ .a = 5, .b = 1, .c = 10, .d = 2 };
@@ -370,17 +370,17 @@ fn alloc(comptime T: type) []T {
     return &[_]T{};
 }
 
-const APackedStruct = bitpack struct {
+const ABitpackStruct = bitpack struct {
     x: u8,
     y: u8,
 };
 
-test "packed struct" {
+test "bitpack struct" {
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
 
-    var foo = APackedStruct{
+    var foo = ABitpackStruct{
         .x = 1,
         .y = 2,
     };
@@ -399,7 +399,7 @@ const Foo96Bits = bitpack struct {
     d: u24,
 };
 
-test "packed struct 24bits" {
+test "bitpack struct 24bits" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_spirv) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
@@ -481,7 +481,7 @@ const Bitfields = bitpack struct {
     f7: u8,
 };
 
-test "packed struct fields are ordered from LSB to MSB" {
+test "bitpack struct fields are ordered from LSB to MSB" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -500,7 +500,7 @@ test "packed struct fields are ordered from LSB to MSB" {
     try expect(bitfields.f7 == 0x77);
 }
 
-test "implicit cast packed struct field to const ptr" {
+test "implicit cast bitpack struct field to const ptr" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -521,7 +521,7 @@ test "implicit cast packed struct field to const ptr" {
     try expect(res == 12);
 }
 
-test "zero-bit field in packed struct" {
+test "zero-bit field in bitpack struct" {
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
 
     const S = bitpack struct {
@@ -532,7 +532,7 @@ test "zero-bit field in packed struct" {
     _ = &x;
 }
 
-test "packed struct with non-ABI-aligned field" {
+test "bitpack struct with non-ABI-aligned field" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
@@ -617,7 +617,7 @@ test "default struct initialization fields" {
     try expect(1239 == x.a + x.b);
 }
 
-test "packed array 24bits" {
+test "bitpack array 24bits" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -684,7 +684,7 @@ const FooArrayOfAligned = bitpack struct {
     a: [2]FooStructAligned,
 };
 
-test "pointer to packed struct member in a stack variable" {
+test "pointer to bitpack struct member in a stack variable" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -702,7 +702,7 @@ test "pointer to packed struct member in a stack variable" {
     try expect(s.b == 2);
 }
 
-test "packed struct with u0 field access" {
+test "bitpack struct with u0 field access" {
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
 
     const S = bitpack struct {
@@ -734,7 +734,7 @@ const S0 = struct {
 
 var g_foo: S0 = S0.init();
 
-test "packed struct with fp fields" {
+test "bitpack struct with fp fields" {
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_spirv) return error.SkipZigTest;
@@ -787,7 +787,7 @@ test "fn with C calling convention returns struct by value" {
     try comptime S.entry();
 }
 
-test "non-packed struct with u128 entry in union" {
+test "non-bitpack struct with u128 entry in union" {
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_spirv) return error.SkipZigTest;
@@ -812,7 +812,7 @@ test "non-packed struct with u128 entry in union" {
     try expect(s.f2.Num == 123);
 }
 
-test "packed struct field passed to generic function" {
+test "bitpack struct field passed to generic function" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -825,14 +825,14 @@ test "packed struct field passed to generic function" {
             a: u1,
         };
 
-        fn genericReadPackedField(ptr: anytype) u5 {
+        fn genericReadBitpackField(ptr: anytype) u5 {
             return ptr.*;
         }
     };
 
     var p: S.P = undefined;
     p.b = 29;
-    const loaded = S.genericReadPackedField(&p.b);
+    const loaded = S.genericReadBitpackField(&p.b);
     try expect(loaded == 29);
 }
 
@@ -981,7 +981,7 @@ test "struct with 0-length union array field" {
     try expectEqual(@as(usize, 0), s.zero_length.len);
 }
 
-test "packed struct with undefined initializers" {
+test "bitpack struct with undefined initializers" {
     if (builtin.zig_backend == .stage2_spirv) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
@@ -1176,7 +1176,7 @@ test "loading a struct pointer perfoms a copy" {
     try expect(s2.c == 3);
 }
 
-test "packed struct aggregate init" {
+test "bitpack struct aggregate init" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -1196,7 +1196,7 @@ test "packed struct aggregate init" {
     try expect(result == 9);
 }
 
-test "packed struct field access via pointer" {
+test "bitpack struct field access via pointer" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
     if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
@@ -1347,10 +1347,10 @@ test "struct has only one reference" {
             return error.Foo;
         }
 
-        fn pointerPackedStruct(_: *bitpack struct { x: u8 }) void {}
-        fn nestedPointerPackedStruct(_: struct { x: *bitpack struct { x: u8 } }) void {}
-        fn pointerNestedPackedStruct(_: *struct { x: bitpack struct { x: u8 } }) void {}
-        fn pointerNestedPointerPackedStruct(_: *struct { x: *bitpack struct { x: u8 } }) void {}
+        fn pointerBitpackStruct(_: *bitpack struct { x: u8 }) void {}
+        fn nestedPointerBitpackStruct(_: struct { x: *bitpack struct { x: u8 } }) void {}
+        fn pointerNestedBitpackStruct(_: *struct { x: bitpack struct { x: u8 } }) void {}
+        fn pointerNestedPointerBitpackStruct(_: *struct { x: *bitpack struct { x: u8 } }) void {}
 
         fn optionalComptimeIntParam(comptime x: ?comptime_int) comptime_int {
             return x.?;
@@ -1368,13 +1368,13 @@ test "struct has only one reference" {
     const error_union_struct_return: *const anyopaque = &S.errorUnionStructReturn;
     try expect(optional_struct_return != error_union_struct_return);
 
-    const pointer_packed_struct: *const anyopaque = &S.pointerPackedStruct;
-    const nested_pointer_packed_struct: *const anyopaque = &S.nestedPointerPackedStruct;
-    try expect(pointer_packed_struct != nested_pointer_packed_struct);
+    const pointer_bitpack_struct: *const anyopaque = &S.pointerBitpackStruct;
+    const nested_pointer_bitpack_struct: *const anyopaque = &S.nestedPointerBitpackStruct;
+    try expect(pointer_bitpack_struct != nested_pointer_bitpack_struct);
 
-    const pointer_nested_packed_struct: *const anyopaque = &S.pointerNestedPackedStruct;
-    const pointer_nested_pointer_packed_struct: *const anyopaque = &S.pointerNestedPointerPackedStruct;
-    try expect(pointer_nested_packed_struct != pointer_nested_pointer_packed_struct);
+    const pointer_nested_bitpack_struct: *const anyopaque = &S.pointerNestedBitpackStruct;
+    const pointer_nested_pointer_bitpack_struct: *const anyopaque = &S.pointerNestedPointerBitpackStruct;
+    try expect(pointer_nested_bitpack_struct != pointer_nested_pointer_bitpack_struct);
 
     try expectEqual(@alignOf(struct {}), S.optionalComptimeIntParam(@alignOf(struct {})));
     try expectEqual(@alignOf(struct { x: u8 }), S.errorUnionComptimeIntParam(@alignOf(struct { x: u8 })));
@@ -1605,7 +1605,7 @@ test "extern struct field pointer has correct alignment" {
     try comptime S.doTheTest();
 }
 
-test "packed struct field in anonymous struct" {
+test "bitpack struct field in anonymous struct" {
     const T = bitpack struct {
         f1: bool = false,
     };

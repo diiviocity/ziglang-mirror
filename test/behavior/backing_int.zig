@@ -205,7 +205,7 @@ const S5 = bitpack struct(u0) {
     };
 };
 
-test "@backingInt with packed structs" {
+test "@backingInt with bitpack structs" {
     const static = struct {
         fn doTheTest(v1: S1, v2: S2, v3: S3, v4: S4, v5: S5) !void {
             const b1 = @backingInt(v1);
@@ -233,7 +233,7 @@ test "@backingInt with packed structs" {
     try comptime static.doTheTest(S1.expected.val, S2.expected.val, S3.expected.val, S4.expected.val, S5.expected.val);
 }
 
-test "@fromBackingInt with packed structs" {
+test "@fromBackingInt with bitpack structs" {
     const static = struct {
         fn doTheTest(
             b1: @typeInfo(S1).@"struct".backing_integer.?,
@@ -310,7 +310,7 @@ const U5 = bitpack union(u0) {
     };
 };
 
-test "@backingInt with packed unions" {
+test "@backingInt with bitpack unions" {
     const static = struct {
         fn doTheTest(v1: U1, v2: U2, v3: U3, v4: U4, v5: U5) !void {
             const b1 = @backingInt(v1);
@@ -338,7 +338,7 @@ test "@backingInt with packed unions" {
     try comptime static.doTheTest(U1.expected.val, U2.expected.val, U3.expected.val, U4.expected.val, U5.expected.val);
 }
 
-test "@fromBackingInt with packed unions" {
+test "@fromBackingInt with bitpack unions" {
     const static = struct {
         fn doTheTest(
             b1: @typeInfo(U1).@"union".backing_integer.?,
