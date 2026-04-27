@@ -454,7 +454,7 @@ fn __floatuntitf_x86(a: f128) callconv(.c) compiler_rt.f128.Abi {
 }
 fn __floatuntitf_x86_64_windows(a_lo: u64, a_hi: u64) callconv(.c) compiler_rt.f128.Abi {
     return compiler_rt.f128.toAbi(f128_floatFromInt_u128(@bitCast(
-        packed struct { lo: u64, hi: u64 }{ .lo = a_lo, .hi = a_hi },
+        bitpack struct { lo: u64, hi: u64 }{ .lo = a_lo, .hi = a_hi },
     )));
 }
 pub fn f128_floatFromInt_u128(a: u128) f128 {
