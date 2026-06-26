@@ -3257,38 +3257,21 @@ fn buildOutputType(
         break :m null;
     };
 
-    const root_mod = switch (arg_mode) {
-        .zig_test, .zig_test_obj => root_mod: {
-            const test_mod = if (test_runner_path) |test_runner| test_mod: {
-                const test_mod = try Module.create(arena, .{
-                    .paths = .{
-                        .root = try .fromUnresolved(arena, dirs, &.{fs.path.dirname(test_runner) orelse "."}),
-                        .root_src_path = fs.path.basename(test_runner),
-                    },
-                    .fully_qualified_name = "root",
-                    .cc_argv = &.{},
-                    .inherited = .{},
-                    .global = create_module.resolved_options,
-                    .parent = main_mod,
-                });
-                test_mod.deps = try main_mod.deps.clone(arena);
-                break :test_mod test_mod;
-            } else try Module.create(arena, .{
-                .paths = .{
-                    .root = try .fromRoot(arena, dirs, .zig_lib, "compiler"),
-                    .root_src_path = "test_runner.zig",
-                },
-                .fully_qualified_name = "root",
-                .cc_argv = &.{},
-                .inherited = .{},
-                .global = create_module.resolved_options,
-                .parent = main_mod,
-            });
-
-            break :root_mod test_mod;
-        },
-        else => main_mod,
-    };
+    const root_mod = if (test_runner_path) |test_runner| test_mod: {
+        const test_mod = try Module.create(arena, .{
+            .paths = .{
+                .root = try .fromUnresolved(arena, dirs, &.{fs.path.dirname(test_runner) orelse "."}),
+                .root_src_path = fs.path.basename(test_runner),
+            },
+            .fully_qualified_name = "root",
+            .cc_argv = &.{},
+            .inherited = .{},
+            .global = create_module.resolved_options,
+            .parent = main_mod,
+        });
+        test_mod.deps = try main_mod.deps.clone(arena);
+        break :test_mod test_mod;
+    } else main_mod;
 
     const target = &main_mod.resolved_target.result;
 
