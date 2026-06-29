@@ -24745,7 +24745,7 @@ fn zirMemset(sema: *Sema, block: *Block, inst: Zir.Inst.Index) CompileError!void
     try checkMemOperand(sema, block, dest_src, dest_ptr_ty);
 
     if (dest_ptr_ty.isConstPtr(zcu)) {
-        return sema.fail(block, dest_src, "cannot memset constant pointer", .{});
+        return sema.fail(block, dest_src, "cannot @memset constant pointer", .{});
     }
 
     const dest_elem_ty: Type = dest_elem_ty: {

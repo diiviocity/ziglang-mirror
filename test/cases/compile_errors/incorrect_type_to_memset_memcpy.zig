@@ -74,7 +74,7 @@ pub export fn memset_array() void {
 // :20:5: error: non-matching copy lengths
 // :20:13: note: length 6 here
 // :20:20: note: length 5 here
-// :24:13: error: cannot memset constant pointer
+// :24:13: error: cannot @memset constant pointer
 // :29:13: error: cannot copy to constant pointer
 // :33:13: error: type '[5]u8' is not an indexable pointer
 // :33:13: note: operand must be a slice, a many pointer or a pointer to an array
