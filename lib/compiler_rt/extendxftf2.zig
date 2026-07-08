@@ -37,6 +37,6 @@ fn __extendxftf2(a: f80) callconv(.c) f128 {
     }
 
     // Apply the signbit to (dst_t)abs(a).
-    const result: u128 align(@alignOf(f128)) = abs_result | @as(u128, sign) << (dst_bits - 16);
+    const result: u128 align(@alignOf(f128)) = abs_result | (@as(u128, sign) << (dst_bits - 16));
     return @bitCast(result);
 }

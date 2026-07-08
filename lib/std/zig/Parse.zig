@@ -806,8 +806,8 @@ fn setVarDeclInitExpr(p: *Parse, var_decl: Node.Index, init_expr: Node.OptionalI
 
 /// Returns a `*_var_decl` node with its rhs (init expression) initialized to .none.
 fn parseVarDeclProto(p: *Parse) !?Node.Index {
-    const mut_token = p.eatToken(.keyword_const) orelse
-        p.eatToken(.keyword_var) orelse
+    const mut_token = (p.eatToken(.keyword_const) orelse
+        p.eatToken(.keyword_var)) orelse
         return null;
 
     _ = try p.expectToken(.identifier);
@@ -1536,16 +1536,20 @@ const PrecClass = struct {
         arithmetic_sum,
 
         bitwise_shift,
+        // bitwise_shift_left,
+        // bitwise_shift_left_pipe,
+        // bitwise_shift_right,
         bitwise_product,
         bitwise_xor,
         bitwise_sum,
 
         comparison,
 
-        logical_product,
-        logical_sum,
+        bool_and,
+        bool_or,
 
-        coercion,
+        recovery_orelse,
+        recovery_catch,
 
         root,
 
@@ -1620,11 +1624,11 @@ const PrecClass = struct {
     const precedence_ordering = b: {
         @setEvalBranchQuota(20_000);
         const major_greater_than_relations = [_][2]Group.Major{
-            .{ .arithmetic, .coercion },
-            .{ .bitwise, .coercion },
-            .{ .coercion, .comparison },
-            .{ .comparison, .logical },
-            .{ .logical, .root },
+            .{ .arithmetic, .comparison },
+            .{ .bitwise, .comparison },
+            .{ .comparison, .bool },
+            .{ .bool, .root },
+            .{ .recovery, .root },
         };
 
         var order: PrecedenceArray = @splat(@splat(null));
@@ -1636,12 +1640,6 @@ const PrecClass = struct {
         setMinorRelation(&order, .arithmetic_product_chainable, .eq, .arithmetic_product_nonchainable);
         setMinorRelation(&order, .arithmetic_product_nonchainable, .gt, .arithmetic_sum);
         setMinorRelation(&order, .arithmetic_product_chainable, .gt, .arithmetic_sum);
-        //We have to add both >'s here since the Transative Order computer doesnt know that a == b > c --> a > c
-
-        setMinorRelation(&order, .bitwise_shift, .gt, .bitwise_product);
-        setMinorRelation(&order, .bitwise_product, .gt, .bitwise_sum);
-
-        setMinorRelation(&order, .logical_product, .gt, .logical_sum);
 
         computeTransativeOrdering(&order);
         break :b order;
@@ -1669,9 +1667,8 @@ const OperInfo = struct {
 
 const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec = .start, .tag = Node.Tag.root }, 0, .{
     //zig-fmt: off
-    .keyword_or = .{ .prec = .{ .group = .logical_sum }, .tag = .bool_or },
-
-    .keyword_and = .{ .prec = .{ .group = .logical_product }, .tag = .bool_and },
+    .keyword_or = .{ .prec = .{ .group = .bool_or }, .tag = .bool_or },
+    .keyword_and = .{ .prec = .{ .group = .bool_and }, .tag = .bool_and },
 
     .equal_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .equal_equal },
     .bang_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .bang_equal },
@@ -1684,12 +1681,12 @@ const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec
     .caret = .{ .prec = .{ .group = .bitwise_xor }, .tag = .bit_xor },
     .pipe = .{ .prec = .{ .group = .bitwise_sum }, .tag = .bit_or },
 
-    .keyword_orelse = .{ .prec = .{ .group = .coercion }, .tag = .@"orelse" },
-    .keyword_catch = .{ .prec = .{ .group = .coercion }, .tag = .@"catch" },
+    .keyword_orelse = .{ .prec = .{ .group = .recovery_orelse }, .tag = .@"orelse" },
+    .keyword_catch = .{ .prec = .{ .group = .recovery_catch }, .tag = .@"catch" },
 
-    .angle_bracket_angle_bracket_left = .{ .prec = .{ .group = .bitwise_shift }, .tag = .shl },
-    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift }, .tag = .shl_sat },
-    .angle_bracket_angle_bracket_right = .{ .prec = .{ .group = .bitwise_shift }, .tag = .shr },
+    .angle_bracket_angle_bracket_left = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none }, .tag = .shl },
+    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none }, .tag = .shl_sat },
+    .angle_bracket_angle_bracket_right = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none }, .tag = .shr },
 
     .plus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add },
     .minus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub },

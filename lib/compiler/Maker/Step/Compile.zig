@@ -44,7 +44,7 @@ pub fn make(
 
     try lowerZigArgs(arena, compile, compile_index, maker, progress_node, &argv, false);
 
-    const incremental = conf_comp.flags4.incremental.toBool() orelse graph.incremental == true;
+    const incremental = conf_comp.flags4.incremental.toBool() orelse graph.incremental orelse false;
 
     const maybe_output_dir = Step.evalZigProcess(
         compile_index,

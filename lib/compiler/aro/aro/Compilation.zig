@@ -2368,7 +2368,7 @@ test "addSourceFromBuffer - exhaustive check for carriage return elimination" {
             if (buf[j] == alphabet[0]) buf[j - 1] = alphabet[(idx + 1) % alen] else break;
         }
     }
-    try std.testing.expect(source_count == std.math.powi(usize, alen, alen) catch unreachable);
+    try std.testing.expect(source_count == (std.math.powi(usize, alen, alen) catch unreachable));
 }
 
 test "ignore BOM at beginning of file" {

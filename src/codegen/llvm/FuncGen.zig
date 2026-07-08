@@ -6952,7 +6952,7 @@ const ParamTypeIterator = struct {
         }
         const first_non_integer = std.mem.indexOfNone(x86_64_abi.Class, &classes, &.{.integer});
         if (first_non_integer == null or classes[first_non_integer.?] == .none) {
-            assert(first_non_integer orelse classes.len == types_index);
+            assert((first_non_integer orelse classes.len) == types_index);
             if (types_index == 1) {
                 it.zig_index += 1;
                 it.llvm_index += 1;
@@ -7208,7 +7208,7 @@ fn lowerSystemVFnRetTy(o: *Object, fn_info: InternPool.Key.FuncType) Allocator.E
     }
     const first_non_integer = std.mem.indexOfNone(x86_64_abi.Class, &classes, &.{.integer});
     if (first_non_integer == null or classes[first_non_integer.?] == .none) {
-        assert(first_non_integer orelse classes.len == types_index);
+        assert((first_non_integer orelse classes.len) == types_index);
         switch (ip.indexToKey(ret_ty.toIntern())) {
             .struct_type => {
                 const size = ret_ty.abiSize(zcu);

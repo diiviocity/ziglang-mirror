@@ -66,7 +66,7 @@ pub inline fn extendf(
     }
 
     // Apply the signbit to (dst_t)abs(a).
-    const result: dst_rep_t align(@alignOf(dst_t)) = absResult | @as(dst_rep_t, sign) << (dstBits - srcBits);
+    const result: dst_rep_t align(@alignOf(dst_t)) = absResult | (@as(dst_rep_t, sign) << (dstBits - srcBits));
     return @bitCast(result);
 }
 

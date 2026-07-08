@@ -6053,7 +6053,7 @@ pub const PtrNav = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6071,7 +6071,7 @@ pub const PtrUav = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6092,7 +6092,7 @@ pub const PtrUavAligned = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6110,7 +6110,7 @@ pub const PtrComptimeAlloc = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6128,7 +6128,7 @@ pub const PtrComptimeField = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6146,7 +6146,7 @@ pub const PtrBase = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6166,7 +6166,7 @@ pub const PtrBaseIndex = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 
@@ -6182,7 +6182,7 @@ pub const PtrInt = struct {
         };
     }
     fn byteOffset(data: @This()) u64 {
-        return @as(u64, data.byte_offset_a) << 32 | data.byte_offset_b;
+        return (@as(u64, data.byte_offset_a) << 32) | data.byte_offset_b;
     }
 };
 

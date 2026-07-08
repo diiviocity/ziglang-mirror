@@ -686,8 +686,8 @@ pub const DeclGen = struct {
         // pointers are compatible.  If they are not, then there is a bug
         // somewhere and we should let the C compiler tell us about it.
         const elem_ty = ptr_ty.childType(zcu);
-        const need_cast = elem_ty.toIntern() != uav_ty.toIntern() and
-            elem_ty.zigTypeTag(zcu) != .@"fn" or uav_ty.zigTypeTag(zcu) != .@"fn";
+        const need_cast = (elem_ty.toIntern() != uav_ty.toIntern() and
+            elem_ty.zigTypeTag(zcu) != .@"fn") or uav_ty.zigTypeTag(zcu) != .@"fn";
         if (need_cast) {
             try w.writeAll("((");
             try dg.renderType(w, ptr_ty);
@@ -746,8 +746,8 @@ pub const DeclGen = struct {
         // pointers are compatible.  If they are not, then there is a bug
         // somewhere and we should let the C compiler tell us about it.
         const elem_ty = ptr_ty.childType(zcu);
-        const need_cast = elem_ty.toIntern() != nav_ty.toIntern() and
-            elem_ty.zigTypeTag(zcu) != .@"fn" or nav_ty.zigTypeTag(zcu) != .@"fn";
+        const need_cast = (elem_ty.toIntern() != nav_ty.toIntern() and
+            elem_ty.zigTypeTag(zcu) != .@"fn") or nav_ty.zigTypeTag(zcu) != .@"fn";
         if (need_cast) {
             try w.writeAll("((");
             try dg.renderType(w, ptr_ty);

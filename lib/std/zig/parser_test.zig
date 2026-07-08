@@ -3032,7 +3032,6 @@ test "zig fmt: precedence" {
         \\    a + b{};
         \\    (a + b){};
         \\    (a << b) + c;
-        \\    a & b << c;
         \\    (a & b) << c;
         \\    (a ^ b) & c;
         \\    (a | b) ^ c;
@@ -3040,7 +3039,6 @@ test "zig fmt: precedence" {
         \\    (a == b) | c;
         \\    a and b == c;
         \\    (a and b) == c;
-        \\    a or b and c;
         \\    (a or b) and c;
         \\    (a or b) and c;
         \\    a == b and c == d;
@@ -3052,13 +3050,19 @@ test "zig fmt: precedence" {
 test "zig fmt: ambiguous precedence" {
     try testError(
         \\test "ambiguous precedence" {
+        \\    a & b << c;
         \\    a << b + c;
         \\    a ^ b & c;
         \\    a | b ^ c;
+        \\    a or b and c;
+        \\    a orelse b catch c;
         \\    a % b % c;
         \\}
         \\
     , &[_]Error{
+        .ambiguous_operator_precedence,
+        .ambiguous_operator_precedence,
+        .ambiguous_operator_precedence,
         .ambiguous_operator_precedence,
         .ambiguous_operator_precedence,
         .ambiguous_operator_precedence,
