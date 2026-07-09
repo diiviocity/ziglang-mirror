@@ -447,6 +447,152 @@ inline fn getAArch64CpuFeature(comptime feat_reg: []const u8) u64 {
     );
 }
 
+const riscv = struct {
+    const linux = std.os.linux;
+    const HWPROBE = linux.HWPROBE;
+
+    fn setFeature(cpu: *Target.Cpu, feature: Target.riscv.Feature, enabled: bool) void {
+        const idx = @as(Target.Cpu.Feature.Set.Index, @intFromEnum(feature));
+
+        if (enabled) cpu.features.addFeature(idx) else cpu.features.removeFeature(idx);
+    }
+
+    inline fn set(value: u64, mask: u64) bool {
+        return (value & mask) == mask;
+    }
+
+    pub fn detectCpuFeatures(cpu: *Target.Cpu) void {
+        var probes = [_]linux.riscv_hwprobe{
+            .{ .level = HWPROBE.LEVELS.BASE_BEHAVIOR, .value = 0 },
+            .{ .level = HWPROBE.LEVELS.IMA_EXT_0, .value = 0 },
+            .{ .level = HWPROBE.LEVELS.MISALIGNED_SCALAR_PERF, .value = 0 },
+            .{ .level = HWPROBE.LEVELS.MISALIGNED_VECTOR_PERF, .value = 0 },
+            .{ .level = HWPROBE.LEVELS.VENDOR_EXT_MIPS_0, .value = 0 },
+            .{ .level = HWPROBE.LEVELS.VENDOR_EXT_SIFIVE_0, .value = 0 },
+            .{ .level = HWPROBE.LEVELS.IMA_EXT_1, .value = 0 },
+        };
+
+        const rc = linux.sys_riscv_hwprobe(&probes, probes.len, 0, null, 0);
+        if (linux.errno(rc) == .NOSYS)
+            return;
+
+        var ima_support = false;
+        for (probes) |probe| {
+            const value = probe.value;
+
+            switch (probe.level) {
+                HWPROBE.LEVELS.BASE_BEHAVIOR => {
+                    ima_support = set(value, HWPROBE.BASE_BEHAVIOR_IMA);
+                    setFeature(cpu, Target.riscv.Feature.i, ima_support);
+                    setFeature(cpu, Target.riscv.Feature.m, ima_support);
+                    setFeature(cpu, Target.riscv.Feature.a, ima_support);
+                },
+
+                HWPROBE.LEVELS.IMA_EXT_0 => {
+                    const fd_support = set(value, HWPROBE.IMA_EXT_0.IMA_FD);
+                    setFeature(cpu, .f, fd_support);
+                    setFeature(cpu, .d, fd_support);
+                    setFeature(cpu, .c, set(value, HWPROBE.IMA_EXT_0.IMA_C));
+                    setFeature(cpu, .v, set(value, HWPROBE.IMA_EXT_0.IMA_V));
+                    setFeature(cpu, .zba, set(value, HWPROBE.IMA_EXT_0.EXT_ZBA));
+                    setFeature(cpu, .zbb, set(value, HWPROBE.IMA_EXT_0.EXT_ZBB));
+                    setFeature(cpu, .zbs, set(value, HWPROBE.IMA_EXT_0.EXT_ZBS));
+                    setFeature(cpu, .zicboz, set(value, HWPROBE.IMA_EXT_0.EXT_ZICBOZ));
+                    setFeature(cpu, .zbc, set(value, HWPROBE.IMA_EXT_0.EXT_ZBC));
+                    setFeature(cpu, .zbkb, set(value, HWPROBE.IMA_EXT_0.EXT_ZBKB));
+                    setFeature(cpu, .zbkc, set(value, HWPROBE.IMA_EXT_0.EXT_ZBKC));
+                    setFeature(cpu, .zbkx, set(value, HWPROBE.IMA_EXT_0.EXT_ZBKX));
+                    setFeature(cpu, .zknd, set(value, HWPROBE.IMA_EXT_0.EXT_ZKND));
+                    setFeature(cpu, .zkne, set(value, HWPROBE.IMA_EXT_0.EXT_ZKNE));
+                    setFeature(cpu, .zknh, set(value, HWPROBE.IMA_EXT_0.EXT_ZKNH));
+                    setFeature(cpu, .zksed, set(value, HWPROBE.IMA_EXT_0.EXT_ZKSED));
+                    setFeature(cpu, .zksh, set(value, HWPROBE.IMA_EXT_0.EXT_ZKSH));
+                    setFeature(cpu, .zkt, set(value, HWPROBE.IMA_EXT_0.EXT_ZKT));
+                    setFeature(cpu, .zvbb, set(value, HWPROBE.IMA_EXT_0.EXT_ZVBB));
+                    setFeature(cpu, .zvbc, set(value, HWPROBE.IMA_EXT_0.EXT_ZVBC));
+                    setFeature(cpu, .zvkb, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKB));
+                    setFeature(cpu, .zvkg, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKG));
+                    setFeature(cpu, .zvkned, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKNED));
+                    setFeature(cpu, .zvknha, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKNHA));
+                    setFeature(cpu, .zvknhb, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKNHB));
+                    setFeature(cpu, .zvksed, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKSED));
+                    setFeature(cpu, .zvksh, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKSH));
+                    setFeature(cpu, .zvkt, set(value, HWPROBE.IMA_EXT_0.EXT_ZVKT));
+                    setFeature(cpu, .zfh, set(value, HWPROBE.IMA_EXT_0.EXT_ZFH));
+                    setFeature(cpu, .zfhmin, set(value, HWPROBE.IMA_EXT_0.EXT_ZFHMIN));
+                    setFeature(cpu, .zihintntl, set(value, HWPROBE.IMA_EXT_0.EXT_ZIHINTNTL));
+                    setFeature(cpu, .zvfh, set(value, HWPROBE.IMA_EXT_0.EXT_ZVFH));
+                    setFeature(cpu, .zvfhmin, set(value, HWPROBE.IMA_EXT_0.EXT_ZVFHMIN));
+                    setFeature(cpu, .zfa, set(value, HWPROBE.IMA_EXT_0.EXT_ZFA));
+                    setFeature(cpu, .ztso, set(value, HWPROBE.IMA_EXT_0.EXT_ZTSO));
+                    setFeature(cpu, .zacas, set(value, HWPROBE.IMA_EXT_0.EXT_ZACAS));
+                    setFeature(cpu, .zicntr, set(value, HWPROBE.IMA_EXT_0.EXT_ZICNTR));
+                    setFeature(cpu, .zicond, set(value, HWPROBE.IMA_EXT_0.EXT_ZICOND));
+                    setFeature(cpu, .zihintpause, set(value, HWPROBE.IMA_EXT_0.EXT_ZIHINTPAUSE));
+                    setFeature(cpu, .zihpm, set(value, HWPROBE.IMA_EXT_0.EXT_ZIHPM));
+                    setFeature(cpu, .zve32x, set(value, HWPROBE.IMA_EXT_0.EXT_ZVE32X));
+                    setFeature(cpu, .zve32f, set(value, HWPROBE.IMA_EXT_0.EXT_ZVE32F));
+                    setFeature(cpu, .zve64x, set(value, HWPROBE.IMA_EXT_0.EXT_ZVE64X));
+                    setFeature(cpu, .zve64f, set(value, HWPROBE.IMA_EXT_0.EXT_ZVE64F));
+                    setFeature(cpu, .zve64d, set(value, HWPROBE.IMA_EXT_0.EXT_ZVE64D));
+                    setFeature(cpu, .zimop, set(value, HWPROBE.IMA_EXT_0.EXT_ZIMOP));
+                    setFeature(cpu, .zca, set(value, HWPROBE.IMA_EXT_0.EXT_ZCA));
+                    setFeature(cpu, .zcb, set(value, HWPROBE.IMA_EXT_0.EXT_ZCB));
+                    setFeature(cpu, .zcd, set(value, HWPROBE.IMA_EXT_0.EXT_ZCD));
+                    setFeature(cpu, .zcf, set(value, HWPROBE.IMA_EXT_0.EXT_ZCF));
+                    setFeature(cpu, .zcmop, set(value, HWPROBE.IMA_EXT_0.EXT_ZCMOP));
+                    setFeature(cpu, .zawrs, set(value, HWPROBE.IMA_EXT_0.EXT_ZAWRS));
+                    setFeature(cpu, .supm, set(value, HWPROBE.IMA_EXT_0.EXT_SUPM));
+                    setFeature(cpu, .zicntr, set(value, HWPROBE.IMA_EXT_0.EXT_ZICNTR));
+                    setFeature(cpu, .zihpm, set(value, HWPROBE.IMA_EXT_0.EXT_ZIHPM));
+                    setFeature(cpu, .zfbfmin, set(value, HWPROBE.IMA_EXT_0.EXT_ZFBFMIN));
+                    setFeature(cpu, .zvfbfmin, set(value, HWPROBE.IMA_EXT_0.EXT_ZVFBFMIN));
+                    setFeature(cpu, .zvfbfwma, set(value, HWPROBE.IMA_EXT_0.EXT_ZVFBFWMA));
+                    setFeature(cpu, .zicbom, set(value, HWPROBE.IMA_EXT_0.EXT_ZICBOM));
+                    setFeature(cpu, .zaamo, set(value, HWPROBE.IMA_EXT_0.EXT_ZAAMO));
+                    setFeature(cpu, .zalrsc, set(value, HWPROBE.IMA_EXT_0.EXT_ZALRSC));
+                    setFeature(cpu, .zabha, set(value, HWPROBE.IMA_EXT_0.EXT_ZABHA));
+                    setFeature(cpu, .zalasr, set(value, HWPROBE.IMA_EXT_0.EXT_ZALASR));
+                    setFeature(cpu, .zicbop, set(value, HWPROBE.IMA_EXT_0.EXT_ZICBOP));
+                    setFeature(cpu, .zilsd, set(value, HWPROBE.IMA_EXT_0.EXT_ZILSD));
+                    setFeature(cpu, .zclsd, set(value, HWPROBE.IMA_EXT_0.EXT_ZCLSD));
+                    setFeature(cpu, .experimental_zicfilp, set(value, HWPROBE.IMA_EXT_0.EXT_ZICFILP));
+                },
+
+                HWPROBE.LEVELS.MISALIGNED_SCALAR_PERF => {
+                    setFeature(cpu, .unaligned_scalar_mem, value == HWPROBE.MISALIGNED_SCALAR.FAST);
+                },
+
+                HWPROBE.LEVELS.MISALIGNED_VECTOR_PERF => {
+                    setFeature(cpu, .unaligned_vector_mem, value == HWPROBE.MISALIGNED_VECTOR.FAST);
+                },
+
+                HWPROBE.LEVELS.VENDOR_EXT_MIPS_0 => {
+                    setFeature(cpu, .xmipsexectl, ima_support and
+                        set(value, HWPROBE.MIPS_VENDOR_EXT_XMIPSEXECTL));
+                },
+
+                HWPROBE.LEVELS.VENDOR_EXT_SIFIVE_0 => {
+                    setFeature(cpu, .xsfvqmaccdod, ima_support and
+                        set(value, HWPROBE.SIFIVE_VENDOR_EXT.XSFVQMACCDOD));
+                    setFeature(cpu, .xsfvqmaccqoq, ima_support and
+                        set(value, HWPROBE.SIFIVE_VENDOR_EXT.XSFVQMACCQOQ));
+                    setFeature(cpu, .xsfvfnrclipxfqf, ima_support and
+                        set(value, HWPROBE.SIFIVE_VENDOR_EXT.XSFVFNRCLIPXFQF));
+                    setFeature(cpu, .xsfvfwmaccqqq, ima_support and
+                        set(value, HWPROBE.SIFIVE_VENDOR_EXT.XSFVFWMACCQQQ));
+                },
+
+                HWPROBE.LEVELS.IMA_EXT_1 => {
+                    setFeature(cpu, .experimental_zicfiss, set(value, HWPROBE.IMA_EXT_1_EXT_ZICFISS));
+                },
+
+                else => continue,
+            }
+        }
+    }
+};
+
 pub fn detectNativeCpuAndFeatures(io: Io) ?Target.Cpu {
     var file = Io.Dir.openFileAbsolute(io, "/proc/cpuinfo", .{}) catch |err| switch (err) {
         else => return null,
@@ -487,7 +633,17 @@ pub fn detectNativeCpuAndFeatures(io: Io) ?Target.Cpu {
             return PowerpcCpuinfoParser.parse(current_arch, &file_reader.interface) catch null;
         },
         .riscv64, .riscv32 => {
-            return RiscvCpuinfoParser.parse(current_arch, &file_reader.interface) catch null;
+            var cpu = RiscvCpuinfoParser.parse(current_arch, &file_reader.interface) catch null orelse cpu: {
+                const model = Target.Cpu.Model.generic(current_arch);
+                break :cpu Target.Cpu{
+                    .arch = current_arch,
+                    .model = model,
+                    .features = model.features,
+                };
+            };
+
+            riscv.detectCpuFeatures(&cpu);
+            return cpu;
         },
         .s390x => {
             return S390xCpuinfoParser.parse(current_arch, &file_reader.interface) catch null;
