@@ -7047,7 +7047,7 @@ test "recovery: missing comma" {
         \\        2 => {}
         \\        3 => {}
         \\        else => {
-        \\            foo & bar |;
+        \\            foo & bar &;
         \\        }
         \\    }
         \\}
