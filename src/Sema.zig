@@ -30162,6 +30162,35 @@ fn coerceArrayLike(
         }
     }
 
+    // Same element type without padding bits means the array and vector have
+    // the same memory layout, so a runtime coercion can be lowered as a single
+    // vector load instead of element-wise.
+    if (dest_ty.isVector(zcu) and
+        inst_ty.zigTypeTag(zcu) == .array and
+        inst_ty.sentinel(zcu) == null and
+        !block.isComptime() and
+        sema.resolveValue(inst) == null)
+    {
+        const inst_elem_ty = inst_ty.childType(zcu);
+        if (inst_elem_ty.toIntern() == dest_elem_ty.toIntern() and
+            dest_elem_ty.bitSize(zcu) == 8 * dest_elem_ty.abiSize(zcu))
+        {
+            try sema.requireRuntimeBlock(block, inst_src, null);
+            const arr_align = inst_ty.abiAlignment(zcu);
+            const arr_ptr = try sema.analyzeRef(block, inst_src, inst, arr_align);
+            const vec_ptr_ty = try pt.ptrType(.{
+                .child = dest_ty.toIntern(),
+                .flags = .{
+                    .alignment = arr_align,
+                    .is_const = true,
+                    .address_space = target_util.defaultAddressSpace(zcu.getTarget(), .local),
+                },
+            });
+            const vec_ptr = try block.addTyOp(.ptr_cast, vec_ptr_ty, arr_ptr);
+            return sema.analyzeLoad(block, inst_src, vec_ptr, inst_src);
+        }
+    }
+
     const element_vals = try sema.arena.alloc(InternPool.Index, dest_len);
     const element_refs = try sema.arena.alloc(Air.Inst.Ref, dest_len);
     var runtime_src: ?LazySrcLoc = null;

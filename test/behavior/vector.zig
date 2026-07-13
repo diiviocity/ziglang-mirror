@@ -236,6 +236,52 @@ test "array to vector" {
     try comptime S.doTheTest();
 }
 
+test "array to vector - runtime, same element type" {
+    if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
+    if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
+    if (builtin.zig_backend == .stage2_sparc64) return error.SkipZigTest; // TODO
+    if (builtin.zig_backend == .stage2_spirv) return error.SkipZigTest;
+
+    const S = struct {
+        fn doTheTest() !void {
+            var src: [16]u8 = undefined;
+            for (&src, 0..) |*b, i| b.* = @intCast(i * 3 + 1);
+            const q: @Vector(16, u8) = src;
+            inline for (0..16) |i| try expect(q[i] == i * 3 + 1);
+
+            // mutating the source after coercion must not affect the vector
+            var m: [8]u16 = .{ 1, 2, 3, 4, 5, 6, 7, 8 };
+            const v: @Vector(8, u16) = m;
+            m[3] = 999;
+            try expect(v[3] == 4);
+
+            // unaligned source
+            var raw: [17]u8 = undefined;
+            for (&raw, 0..) |*x, i| x.* = @intCast(i);
+            const p: [*]const u8 = raw[1..].ptr;
+            const uq: @Vector(16, u8) = p[0..16].*;
+            try expect(uq[0] == 1 and uq[15] == 16);
+
+            const a = @shuffle(u8, q, undefined, @Vector(8, i32){ 0, 1, 2, 3, 4, 5, 6, 7 });
+            const b = @shuffle(u8, q, undefined, @Vector(8, i32){ 7, 8, 9, 10, 11, 12, 13, 14 });
+            inline for (0..8) |i| try expect(a[i] == i * 3 + 1);
+            inline for (0..8) |i| try expect(b[i] == (i + 7) * 3 + 1);
+
+            var st: [4:0]u8 = .{ 10, 20, 30, 40 };
+            _ = &st;
+            const sv: @Vector(4, u8) = st;
+            try expect(sv[1] == 20 and sv[3] == 40);
+
+            var s16: [8]i16 = .{ -100, 200, -300, 400, -500, 600, -700, 800 };
+            _ = &s16;
+            const v16: @Vector(8, i16) = s16;
+            try expect(v16[4] == -500 and v16[7] == 800);
+        }
+    };
+    try S.doTheTest();
+    try comptime S.doTheTest();
+}
+
 test "array vector coercion - odd sizes" {
     if (builtin.zig_backend == .stage2_aarch64) return error.SkipZigTest;
     if (builtin.zig_backend == .stage2_arm) return error.SkipZigTest; // TODO
