@@ -1539,9 +1539,9 @@ const PrecClass = struct {
         // bitwise_shift_left,
         // bitwise_shift_left_pipe,
         // bitwise_shift_right,
-        bitwise_product,
+        bitwise_and,
         bitwise_xor,
-        bitwise_sum,
+        bitwise_or,
 
         comparison,
 
@@ -1613,22 +1613,24 @@ const PrecClass = struct {
         prec_array.*[@intFromEnum(minor_a)][@intFromEnum(minor_b)] = rel;
     }
 
-    /// Arithmetic_* > Coercion
-    /// Bitwise_* > Coercion
-    /// Coercion > Comparison > Logical_* > Root
+    /// Arithmetic_* > Comparison
+    /// Bitwise_*    > Comparison
+    /// Comparison   > Bool_*     > Root
+    /// Recovery     > Root
     ///
-    /// *_Product > *_Sum
-    /// Bitwise_Shift > Bitwise_Product
+    /// *_Product    > *_Sum
     ///
     /// order[y][x] --> y cmp x
     const precedence_ordering = b: {
         @setEvalBranchQuota(20_000);
         const major_greater_than_relations = [_][2]Group.Major{
+            // zig fmt: off
             .{ .arithmetic, .comparison },
-            .{ .bitwise, .comparison },
+            .{ .bitwise,    .comparison },
             .{ .comparison, .bool },
-            .{ .bool, .root },
-            .{ .recovery, .root },
+            .{ .bool,       .root },
+            .{ .recovery,   .root },
+            // zig fmt: on
         };
 
         var order: PrecedenceArray = @splat(@splat(null));
@@ -1666,45 +1668,47 @@ const OperInfo = struct {
 };
 
 const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec = .start, .tag = Node.Tag.root }, 0, .{
-    //zig-fmt: off
-    .keyword_or = .{ .prec = .{ .group = .bool_or }, .tag = .bool_or },
-    .keyword_and = .{ .prec = .{ .group = .bool_and }, .tag = .bool_and },
+    // zig fmt: off
+    .keyword_or =                            .{ .prec = .{ .group = .bool_or },                                              .tag = .bool_or },
 
-    .equal_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .equal_equal },
-    .bang_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .bang_equal },
-    .angle_bracket_left = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .less_than },
-    .angle_bracket_right = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .greater_than },
-    .angle_bracket_left_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .less_or_equal },
-    .angle_bracket_right_equal = .{ .prec = .{ .group = .comparison, .assoc = Assoc.none }, .tag = .greater_or_equal },
+    .keyword_and =                           .{ .prec = .{ .group = .bool_and },                                             .tag = .bool_and },
 
-    .ampersand = .{ .prec = .{ .group = .bitwise_product }, .tag = .bit_and },
-    .caret = .{ .prec = .{ .group = .bitwise_xor }, .tag = .bit_xor },
-    .pipe = .{ .prec = .{ .group = .bitwise_sum }, .tag = .bit_or },
+    .equal_equal =                           .{ .prec = .{ .group = .comparison, .assoc = Assoc.none },                      .tag = .equal_equal },
+    .bang_equal =                            .{ .prec = .{ .group = .comparison, .assoc = Assoc.none },                      .tag = .bang_equal },
+    .angle_bracket_left =                    .{ .prec = .{ .group = .comparison, .assoc = Assoc.none },                      .tag = .less_than },
+    .angle_bracket_right =                   .{ .prec = .{ .group = .comparison, .assoc = Assoc.none },                      .tag = .greater_than },
+    .angle_bracket_left_equal =              .{ .prec = .{ .group = .comparison, .assoc = Assoc.none },                      .tag = .less_or_equal },
+    .angle_bracket_right_equal =             .{ .prec = .{ .group = .comparison, .assoc = Assoc.none },                      .tag = .greater_or_equal },
 
-    .keyword_orelse = .{ .prec = .{ .group = .recovery_orelse }, .tag = .@"orelse" },
-    .keyword_catch = .{ .prec = .{ .group = .recovery_catch }, .tag = .@"catch" },
+    .ampersand =                             .{ .prec = .{ .group = .bitwise_and },                                          .tag = .bit_and },
+    .caret =                                 .{ .prec = .{ .group = .bitwise_xor },                                          .tag = .bit_xor },
+    .pipe =                                  .{ .prec = .{ .group = .bitwise_or },                                           .tag = .bit_or },
 
-    .angle_bracket_angle_bracket_left = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none }, .tag = .shl },
-    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none }, .tag = .shl_sat },
-    .angle_bracket_angle_bracket_right = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none }, .tag = .shr },
+    .keyword_orelse =                        .{ .prec = .{ .group = .recovery_orelse },                                      .tag = .@"orelse" },
+    .keyword_catch =                         .{ .prec = .{ .group = .recovery_catch },                                       .tag = .@"catch" },
 
-    .plus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add },
-    .minus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub },
-    .plus_plus = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .array_cat },
-    .plus_percent = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add_wrap },
-    .minus_percent = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub_wrap },
-    .plus_pipe = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .add_sat },
-    .minus_pipe = .{ .prec = .{ .group = .arithmetic_sum }, .tag = .sub_sat },
+    .angle_bracket_angle_bracket_left =      .{ .prec = .{ .group = .bitwise_shift },                                        .tag = .shl },
+    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift },                                        .tag = .shl_sat },
+    .angle_bracket_angle_bracket_right =     .{ .prec = .{ .group = .bitwise_shift },                                        .tag = .shr },
 
-    .pipe_pipe = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .merge_error_sets },
-    .asterisk = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .mul },
-    .slash = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .div },
-    .asterisk_percent = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .mul_wrap },
-    .asterisk_pipe = .{ .prec = .{ .group = .arithmetic_product_chainable }, .tag = .mul_sat },
+    .plus =                                  .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .add },
+    .minus =                                 .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .sub },
+    .plus_plus =                             .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .array_cat },
+    .plus_percent =                          .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .add_wrap },
+    .minus_percent =                         .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .sub_wrap },
+    .plus_pipe =                             .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .add_sat },
+    .minus_pipe =                            .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .sub_sat },
 
-    .percent = .{ .prec = .{ .group = .arithmetic_product_nonchainable, .assoc = Assoc.none }, .tag = .mod },
-    //zig-fmt: on
+    .pipe_pipe =                             .{ .prec = .{ .group = .arithmetic_product_chainable },                         .tag = .merge_error_sets },
+    .asterisk =                              .{ .prec = .{ .group = .arithmetic_product_chainable },                         .tag = .mul },
+    .slash =                                 .{ .prec = .{ .group = .arithmetic_product_chainable },                         .tag = .div },
+    .asterisk_percent =                      .{ .prec = .{ .group = .arithmetic_product_chainable },                         .tag = .mul_wrap },
+    .asterisk_pipe =                         .{ .prec = .{ .group = .arithmetic_product_chainable },                         .tag = .mul_sat },
+
+    .percent =                               .{ .prec = .{ .group = .arithmetic_product_nonchainable, .assoc = Assoc.none }, .tag = .mod },
+    // zig fmt: on
 });
+
 
 fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass) Error!?Node.Index {
     var node = try p.parsePrefixExpr() orelse return null;
@@ -1761,11 +1765,6 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass) Error!?Node.Index {
                 try p.warnMsg(.{ .tag = .mismatched_binary_op_whitespace, .token = oper_token });
             }
         }
-
-        const rhs = try p.parseExprPrecedence(info.prec + 1) orelse {
-            try p.warn(.expected_expr);
-            return node;
-        };
 
         node = try p.addNode(.{
             .tag = info.tag,
