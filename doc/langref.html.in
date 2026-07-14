@@ -1863,20 +1863,82 @@ const B = error{Two};
       </div>
       {#header_close#}
       {#header_open|Precedence#}
-      <pre>{#syntax#}x() x[] x.y x.* x.?
-a!b
-x{}
-!x -x -%x ~x &x ?x
-* / % *% *| ||
-+ - ++ +% -% +| -|
-<< >> <<|
-& ^ | orelse catch
-== != < > <= >=
-and
-or
-= *= *%= *|= /= %= += +%= +|= -= -%= -|= <<= <<|= >>= &= ^= |={#endsyntax#}</pre>
+      {#header_open|Partial Operator Precedence#}
+      Zig features partial operator precedence, that is, not every operator has a defined precedence with other operators. Because of this, ambiguous operator mixing is prohibited, parenthesis become mandatory, and the code becomes auto-descriptive. 
+      <br>
+      Operators fall into two categories: <strong>Chaining</strong> and <strong>Non-Chaining</strong>. 
+      <br>
+      <strong>Chaining</strong> may freely be chained with as many operators inside the same category without issue. 
+      
+      {#code|chained_sibling_operators.zig#}
+      
+      <strong>Non-Chaining</strong> operators cannot be chained with itself nor others in its category.
+      
+      {#code|nonchaining_sibling_operators.zig#}
+      
+      Mixing two operators from different categories is allowed if and only if there is a directed edge from one category to another. That is, one of them has a well defined higher precedence and binds tighter.
+
+      {#code|operator_precedence.zig#}
+
+      If you mix operators without a well defined precedence a compile error will be emitted pointing to the two offending operators. Additionally, a bracketing will be sugguested based on the table from 0.16.0.
+
+      {#code|ambiguous_precedence_orelse_ne.zig#}
+
+      As we can see, this being ambiguous caught what otherwise might have been just a syntactic bug, but depending on the operators could be trickier.
+
+      {#code|ambiguous_precedence_mul_bitand.zig#}
+      {#code|ambiguous_precedence_shift_sub.zig#}
+
+      {#header_close#}
+
+      {#header_open|Flowchart#}
+
+      <p>
+      Below is the flowchart of precedences. Non-Chaining categories are labeled and have rounded and dashed edges. As depicted by the wider box, any arithmetic binds tighter than comparisons operations and all bind lower than prefixes.
+      <p>
+
+      <pre><code>
+                            ┏━━━Suffix━&━Prefix━━━┓                 
+                            ┃┌───────────────────┐┃                 
+                            ┃│x() x[] x.y x.* x.?│┃                 
+                            ┃│a!b                │┃                 
+                            ┃│x{}                │┃                 
+                            ┃│!x -x -%x ~x &x ?x │┃                 
+                            ┃└───────────────────┘┃                 
+                            ┗━┯━━━━━━━━━━━━━━┯━━┯━┛                 
+                 ┌────────────┘              │  └─────────┐        
+                 ▼                           ▼            │        
+  ┏━━━━━━━━━Arithmetic━━━━━━━━━┓ ┏━━━━━━━━Bitwise━━━━━━━━┓│        
+  ┃┌────────────┐╭Non╌Chaining╮┃ ┃╭Non╌Chaining╮┌─┐┌─┐┌─┐┃│        
+  ┃│* *% *| / ||│╎      <ins>%</ins>     ╎┃ ┃╎ <ins><<</ins> <ins><<|</ins>  <ins>>></ins> ╎│&││^││|│┃│        
+  ┃└───┬────────┘╰╌╌╌╌┬╌╌╌╌╌╌╌╯┃ ┃╰╌╌╌╌╌╌╌╌╌╌╌╌╯└─┘└─┘└─┘┃│        
+  ┃    │              │        ┃ ┗┯━━━━━━━━━━━━━━━━━━━━━━┛│        
+  ┃  ┌─▼──────────────▼─┐      ┃  │                       │        
+  ┃  │+ - +% -% +| -| ++│      ┃  │                       │        
+  ┃  └──────────────────┘      ┃  │                       │        
+  ┗━━━━━━━━━━━━━━━━┯━━━━━━━━━━━┛  │                       │        
+                 ┏━▼━━Comparison━━▼─┐                     │        
+                 ┃╭╌╌Non-Chaining╌╌╮┃                     │        
+                 ┃╎<ins>==</ins> <ins>!=</ins>  <ins>></ins> <ins><=</ins> <ins>>=</ins> <ins>></ins>╎┃                     │       
+                 ┃╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯┃                     │        
+                 ┗━━━━━━━━┯━━━━━━━━━┛      ┌──────────────┘        
+                          ▼                ▼                       
+                    ┏━Boolean━┓   ┏━━━Recovery━━━━┓               
+                    ┃┌───┐┌──┐┃   ┃┌──────┐┌─────┐┃               
+                    ┃│and││or│┃   ┃│orelse││catch│┃               
+                    ┃└───┘└──┘┃   ┃└──────┘└─────┘┃               
+                    ┗━━━━┯━━━━┛   ┗━━━━━━━┯━━━━━━━┛               
+                         ▼                ▼                        
+  ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━Assignment━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+  ┃╭╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌Non╌Chaining╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮┃
+  ┃╎= *= *%= *|= /= %= += +%= +|= -= -%= -|= <<= <<|= >>= &= ^= |=╎┃
+  ┃╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯┃
+  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+      </code></pre>
       {#header_close#}
       {#header_close#}
+      {#header_close#}
+
       {#header_open|Arrays#}
       {#code|test_arrays.zig#}
 
