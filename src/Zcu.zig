@@ -253,7 +253,7 @@ failed_imports: std.ArrayList(struct {
     file_index: File.Index,
     import_string: Zir.NullTerminatedString,
     import_token: Ast.TokenIndex,
-    kind: enum { file_outside_module_root, illegal_zig_import },
+    kind: enum { file_outside_module_root, illegal_zig_import, import_absolute_path },
 }) = .empty,
 failed_exports: std.array_hash_map.Auto(Export.Index, *ErrorMsg) = .empty,
 /// If analysis failed due to a cimport error, the corresponding Clang errors

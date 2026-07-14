@@ -4790,7 +4790,7 @@ fn cmpxchgWeakButNotAtomic(comptime T: type, ptr: *T, expected_value: T, new_val
       with the file contents.
       </p>
       <p>
-      {#syntax#}path{#endsyntax#} is absolute or relative to the current file, just like {#syntax#}@import{#endsyntax#}.
+      {#syntax#}path{#endsyntax#} is relative to the current file, just like {#syntax#}@import{#endsyntax#}.
       </p>
       {#see_also|@import#}
       {#header_close#}
