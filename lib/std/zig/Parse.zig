@@ -1512,7 +1512,7 @@ fn expectAssignExpr(p: *Parse) !Node.Index {
 }
 
 fn parseExpr(p: *Parse) Error!?Node.Index {
-    return p.parseExprPrecedence(.start);
+    return p.parseExprPrecedence(.start, p.tok_i);
 }
 
 fn expectExpr(p: *Parse) Error!Node.Index {
@@ -1532,13 +1532,10 @@ const PrecClass = struct {
         const num_distinct = std.meta.fieldNames(Group).len;
 
         arithmetic_product_chainable,
-        arithmetic_product_nonchainable,
+        arithmetic_mod_nonchainable,
         arithmetic_sum,
 
         bitwise_shift,
-        // bitwise_shift_left,
-        // bitwise_shift_left_pipe,
-        // bitwise_shift_right,
         bitwise_and,
         bitwise_xor,
         bitwise_or,
@@ -1639,8 +1636,8 @@ const PrecClass = struct {
             setMajorRelation(&order, relation[0], .gt, relation[1]);
         }
 
-        setMinorRelation(&order, .arithmetic_product_chainable, .eq, .arithmetic_product_nonchainable);
-        setMinorRelation(&order, .arithmetic_product_nonchainable, .gt, .arithmetic_sum);
+        //setMinorRelation(&order, .arithmetic_product_chainable, .eq, .arithmetic_product_nonchainable);
+        setMinorRelation(&order, .arithmetic_mod_nonchainable, .gt, .arithmetic_sum);
         setMinorRelation(&order, .arithmetic_product_chainable, .gt, .arithmetic_sum);
 
         computeTransativeOrdering(&order);
@@ -1687,9 +1684,9 @@ const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec
     .keyword_orelse =                        .{ .prec = .{ .group = .recovery_orelse },                                      .tag = .@"orelse" },
     .keyword_catch =                         .{ .prec = .{ .group = .recovery_catch },                                       .tag = .@"catch" },
 
-    .angle_bracket_angle_bracket_left =      .{ .prec = .{ .group = .bitwise_shift },                                        .tag = .shl },
-    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift },                                        .tag = .shl_sat },
-    .angle_bracket_angle_bracket_right =     .{ .prec = .{ .group = .bitwise_shift },                                        .tag = .shr },
+    .angle_bracket_angle_bracket_left =      .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none },                   .tag = .shl },
+    .angle_bracket_angle_bracket_left_pipe = .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none },                   .tag = .shl_sat },
+    .angle_bracket_angle_bracket_right =     .{ .prec = .{ .group = .bitwise_shift, .assoc = Assoc.none },                   .tag = .shr },
 
     .plus =                                  .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .add },
     .minus =                                 .{ .prec = .{ .group = .arithmetic_sum },                                       .tag = .sub },
@@ -1709,14 +1706,28 @@ const operTable = std.enums.directEnumArrayDefault(Token.Tag, OperInfo, .{ .prec
     // zig fmt: on
 });
 
-
-fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass) Error!?Node.Index {
+fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32) Error!?Node.Index {
     var node = try p.parsePrefixExpr() orelse return null;
+
+    var prev_operator_token = prev_token_const;
 
     while (true) {
         const tok_tag = p.tokenTag(p.tok_i);
         const info = operTable[@as(usize, @intCast(@intFromEnum(tok_tag)))];
-        const rel = info.prec.cmp(min_exc_prec) orelse return p.fail(.ambiguous_operator_precedence);
+        const rel = info.prec.cmp(min_exc_prec) orelse b: {
+            try p.warnMsg(.{
+                .tag = .ambiguous_operator_precedence,
+                .is_note = false,
+                .token = p.tok_i,
+                .extra = .{.offset = p.tok_i - prev_operator_token},
+            });
+            try p.warnMsg(.{
+                .tag = .previous_ambiguous_operator,
+                .is_note = true,
+                .token = prev_operator_token,
+            });
+            break :b .gt;
+        };
 
         if (rel == .lt) {
             break;
@@ -1725,9 +1736,9 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass) Error!?Node.Index {
         if (min_exc_prec.group == info.prec.group and min_exc_prec.assoc == .none and info.prec.assoc == .none) {
             //Special cased check to maintain the old more helpful error for chained comparisons.
             if (info.prec.group == .comparison) {
-                return p.fail(.chained_comparison_operators);
+                try p.warn(.chained_comparison_operators);
             } else {
-                return p.fail(.illegal_chained_operators);
+                try p.warn(.illegal_chained_operators);
             }
         }
 
@@ -1740,7 +1751,8 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass) Error!?Node.Index {
         if (tok_tag == .keyword_catch) {
             _ = try p.parsePayload();
         }
-        const rhs = try p.parseExprPrecedence(info.prec) orelse {
+        prev_operator_token = oper_token;
+        const rhs = try p.parseExprPrecedence(info.prec,prev_operator_token) orelse {
             try p.warn(.expected_expr);
             return node;
         };

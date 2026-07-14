@@ -562,7 +562,14 @@ pub fn renderError(tree: Ast, parse_error: Error, w: *Writer) Writer.Error!void 
             return w.writeAll("for input is not captured");
         },
         .ambiguous_operator_precedence => {
-            return w.writeAll("ambiguous operator precedence; use parentheses to disambiguate");
+            return w.print("ambiguous operator precedence with operators … {s} … {s} …; use parentheses to disambiguate", 
+            .{
+                tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
+                tree.tokenTag(parse_error.token).lexeme().?,
+            });
+        },
+        .previous_ambiguous_operator => {
+            return w.writeAll("previous ambiguous operator here");
         },
         .illegal_chained_operators => {
             return w.writeAll("repetition of non-chainable operators; please use parentheses if this is intended");
@@ -2908,6 +2915,7 @@ pub const Error = struct {
         extra_for_capture,
         for_input_not_captured,
         ambiguous_operator_precedence,
+        previous_ambiguous_operator,
         illegal_chained_operators,
 
         zig_style_container,

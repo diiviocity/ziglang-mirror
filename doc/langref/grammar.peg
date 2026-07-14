@@ -127,52 +127,34 @@ AssignExpr <- Expr (AssignOp Expr / (COMMA Expr)+ EQUAL Expr / !AssignOp !COMMA)
 
 SingleAssignExpr <- Expr (AssignOp Expr / !AssignOp)
 
-Expr <- BoolOrRecoveryExpr
+Expr <- PrefixExpr (OrElseExpr / CatchExpr / BoolExpr)
 
-BoolOrRecoveryExpr <- PrefixExpr (
-        !RecoveryOp BoolExpr 
-      / !BoolOp     RecoveryExpr
-    )
+OrElseExpr <- OrElseOp PrefixExpr !RecoveryNonmixingOp
+CatchExpr <- CatchOp PrefixExpr !RecoveryNonmixingOp
+RecoveryNonmixingOp <- ControlOp / CompareOp / BitwiseNonmixingOp
+ControlOp <- OrElseOp / CatchOp / AndOp / OrOp
 
-BoolExpr <- (
-        !AndOp BoolOrExpr 
-      / !OrOp BoolAndExpr
-    )
-BoolOrExpr  <- CompareExpr (OrOp  PrefixExpr CompareExpr)* !OrOp
-BoolAndExpr <- CompareExpr (AndOp PrefixExpr CompareExpr)* !AndOp
+BoolExpr <- CompareExpr (BoolAndExpr / BoolOrExpr / !ControlOp)
+BoolAndExpr <- (AndOp PrefixExpr CompareExpr)+ !ControlOp
+BoolOrExpr <- (OrOp PrefixExpr CompareExpr)+ !ControlOp
 
+CompareExpr <- CompareOperand (CompareOp PrefixExpr CompareOperand)? !(CompareOp / OrElseOp / CatchOp)
+CompareOperand
+    <- (BitwiseOrOp PrefixExpr)+ !BitwiseNonmixingOp
+     / (BitwiseAndOp PrefixExpr)+ !BitwiseNonmixingOp
+     / (BitwiseXorOp PrefixExpr)+ !BitwiseNonmixingOp
+     / BitShiftOp PrefixExpr !BitwiseNonmixingOp
+     / !BitOp AdditionExpr
 
-CompareExpr <- ArithOrBitExpr (CompareOp PrefixExpr ArithOrBitExpr)? !CompareOp
+BitOp <- BitwiseOrOp / BitwiseAndOp / BitwiseXorOp / BitShiftOp
+BitwiseNonmixingOp <- MultiplyNonmixingOp / AdditionOp
 
-ArithOrBitExpr <- (
-        !BitwiseOp    AdditionExpr 
-      / !ArithmeticOp BitwiseExpr
-    )
+AdditionExpr <- MulOrModExpr (AdditionOp PrefixExpr MulOrModExpr)* !(AdditionOp / BitOp / OrElseOp / CatchOp)
 
-BitwiseExpr <- (
-                      !BitwiseOrOp !BitwiseXorOp !BitShiftOp BitwiseAndExpr 
-      / !BitwiseAndOp              !BitwiseXorOp !BitShiftOp BitwiseOrExpr
-      / !BitwiseAndOp !BitwiseOrOp               !BitShiftOp BitwiseXorExpr
-      / !BitwiseAndOp !BitwiseOrOp !BitwiseXorOp             BitShiftExpr 
-    )
-BitwiseAndExpr <- (BitwiseAndOp PrefixExpr)* !BitwiseAndOp
-BitwiseOrExpr  <- (BitwiseOrOp  PrefixExpr)* !BitwiseOrOp
-BitwiseXorExpr <- (BitwiseXorOp PrefixExpr)* !BitwiseXorOp
-BitShiftExpr   <- (BitShiftOp   PrefixExpr)?  !BitShiftOp
-
-
-AdditionExpr <- MultiplyExpr (AdditionOp PrefixExpr MultiplyExpr)* !AdditionOp
-
-MultiplyExpr <- MultiplyNoChainOpTok PrefixExpr !MultiplyNoChainOpTok MultiplyExpr
-             / !MultiplyNoChainOpTok MultiplyOp PrefixExpr MultiplyExpr 
-             / !MultiplyOp
-
-RecoveryExpr <- (
-        !RecoveryCatchOp  RecoveryOrelseExpr 
-      / !RecoveryOrelseOp RecoveryCatchExpr
-    )
-RecoveryOrelseExpr <- (RecoveryOrelseOp PrefixExpr)* !RecoveryOrelseOp
-RecoveryCatchExpr  <- (RecoveryCatchOp  PrefixExpr)* !RecoveryCatchOp
+MulOrModExpr <- ModExpr / !ModOp MultiplyExpr
+ModExpr <- ModOp PrefixExpr !MultiplyNonmixingOp
+MultiplyExpr <- (MultiplyOp PrefixExpr)* !MultiplyNonmixingOp
+MultiplyNonmixingOp <- MultiplyOp / ModOp / BitOp / OrElseOp / CatchOp
 
 PrefixExpr <- PrefixOp* !PrefixOp PrimaryExpr
 
@@ -338,12 +320,6 @@ AssignOp
      / MINUSPERCENTEQUAL
      / EQUAL
 
-BoolOp <- pre_op_white BoolOpTok post_op_white
-       / !pre_op_white BoolOpTok !post_op_white
-BoolOpTok
-    <- KEYWORD_and
-     / KEYWORD_or
-
 OrOp <- pre_op_white KEYWORD_or post_op_white
       / !pre_op_white KEYWORD_or !post_op_white
 
@@ -360,13 +336,6 @@ CompareOpTok
      / LARROWEQUAL
      / RARROWEQUAL
 
-BitwiseOp <- pre_op_white BitwiseOpTok post_op_white
-           / !pre_op_white BitwiseOpTok !post_op_white
-BitwiseOpTok
-    <- AMPERSAND ![&]
-     / CARET
-     / PIPE
-
 BitwiseAndOp <- pre_op_white BitwiseAndOpTok post_op_white
            / !pre_op_white BitwiseAndOpTok !post_op_white
 BitwiseAndOpTok
@@ -382,18 +351,18 @@ BitwiseXorOp <- pre_op_white BitwiseXorOpTok post_op_white
 BitwiseXorOpTok
     <- CARET
 
+CatchOp <- pre_op_white KEYWORD_catch post_op_white Payload?
+        / !pre_op_white KEYWORD_catch !post_op_white Payload?
+
+OrElseOp <- pre_op_white KEYWORD_orelse post_op_white
+         / !pre_op_white KEYWORD_orelse !post_op_white
+
 BitShiftOp <- pre_op_white BitShiftOpTok post_op_white
            / !pre_op_white BitShiftOpTok !post_op_white
 BitShiftOpTok
     <- LARROW2
      / RARROW2
      / LARROW2PIPE
-
-ArithmeticOp<- pre_op_white ArithmeticOpTok post_op_white
-           / !pre_op_white ArithmeticOpTok !post_op_white
-ArithmeticOpTok
-    <- AdditionOpTok
-     / MultiplyOpTok
 
 AdditionOp <- pre_op_white AdditionOpTok post_op_white
            / !pre_op_white AdditionOpTok !post_op_white
@@ -412,30 +381,11 @@ MultiplyOpTok
     <- PIPE2
      / ASTERISK
      / SLASH
-     / PERCENT
      / ASTERISKPERCENT
      / ASTERISKPIPE
 
-MultiplyNoChainOp <- pre_op_white MultiplyNoChainOpTok post_op_white
-                  / !pre_op_white MultiplyNoChainOpTok !post_op_white
-MultiplyNoChainOpTok
-    <- PERCENT
-
-RecoveryOp <- pre_op_white RecoveryOpTok post_op_white
-           / !pre_op_white RecoveryOpTok !post_op_white
-RecoveryOpTok
-    <- KEYWORD_catch
-     / KEYWORD_orelse
-
-RecoveryCatchOp <- pre_op_white RecoveryCatchOpTok post_op_white Payload?
-                / !pre_op_white RecoveryCatchOpTok !post_op_white Payload?
-RecoveryCatchOpTok
-    <- KEYWORD_catch
-
-RecoveryOrelseOp <- pre_op_white RecoveryOrelseOpTok post_op_white
-                 / !pre_op_white RecoveryOrelseOpTok !post_op_white
-RecoveryOrelseOpTok
-    <- KEYWORD_orelse
+ModOp <- pre_op_white PERCENT post_op_white
+      / !pre_op_white PERCENT !post_op_white
 
 PrefixOp
     <- EXCLAMATIONMARK

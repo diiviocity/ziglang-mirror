@@ -42,22 +42,22 @@ const Def = enum {
     defAssignExpr,
     defSingleAssignExpr,
     defExpr,
-    defBoolOrRecoveryExpr,
+    defOrElseExpr,
+    defCatchExpr,
+    defRecoveryNonmixingOp,
+    defControlOp,
     defBoolExpr,
-    defBoolOrExpr,
     defBoolAndExpr,
+    defBoolOrExpr,
     defCompareExpr,
-    defArithOrBitExpr,
-    defBitwiseExpr,
-    defBitwiseAndExpr,
-    defBitwiseOrExpr,
-    defBitwiseXorExpr,
-    defBitShiftExpr,
+    defCompareOperand,
+    defBitOp,
+    defBitwiseNonmixingOp,
     defAdditionExpr,
+    defMulOrModExpr,
+    defModExpr,
     defMultiplyExpr,
-    defRecoveryExpr,
-    defRecoveryOrelseExpr,
-    defRecoveryCatchExpr,
+    defMultiplyNonmixingOp,
     defPrefixExpr,
     defPrimaryExpr,
     defIfExpr,
@@ -108,36 +108,25 @@ const Def = enum {
     defForArgumentsList,
     defForItem,
     defAssignOp,
-    defBoolOp,
-    defBoolOpTok,
     defOrOp,
     defAndOp,
     defCompareOp,
     defCompareOpTok,
-    defBitwiseOp,
-    defBitwiseOpTok,
     defBitwiseAndOp,
     defBitwiseAndOpTok,
     defBitwiseOrOp,
     defBitwiseOrOpTok,
     defBitwiseXorOp,
     defBitwiseXorOpTok,
+    defCatchOp,
+    defOrElseOp,
     defBitShiftOp,
     defBitShiftOpTok,
-    defArithmeticOp,
-    defArithmeticOpTok,
     defAdditionOp,
     defAdditionOpTok,
     defMultiplyOp,
     defMultiplyOpTok,
-    defMultiplyNoChainOp,
-    defMultiplyNoChainOpTok,
-    defRecoveryOp,
-    defRecoveryOpTok,
-    defRecoveryCatchOp,
-    defRecoveryCatchOpTok,
-    defRecoveryOrelseOp,
-    defRecoveryOrelseOpTok,
+    defModOp,
     defPrefixOp,
     defPrefixTypeOp,
     defPtrMods,
@@ -317,7 +306,7 @@ const Def = enum {
 const Parser = struct {
     source: []const u8,
     i: usize,
-    depths: [299]u8,
+    depths: [288]u8,
     pub fn parseRoot(p: *Parser) Error!bool {
         const def_index = @backingInt(Def.defRoot);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
@@ -991,36 +980,84 @@ const Parser = struct {
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parseBoolOrRecoveryExpr()) break :blk_0 true;
+            if (try p.parsePrefixExpr() and blk_2: {
+                const pos_2 = p.i;
+                if (try p.parseOrElseExpr()) break :blk_2 true;
+                p.i = pos_2;
+                if (try p.parseCatchExpr()) break :blk_2 true;
+                p.i = pos_2;
+                if (try p.parseBoolExpr()) break :blk_2 true;
+                p.i = pos_2;
+                break :blk_2 false;
+            }) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
     }
-    pub fn parseBoolOrRecoveryExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBoolOrRecoveryExpr);
+    pub fn parseOrElseExpr(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defOrElseExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parsePrefixExpr() and blk_2: {
-                const pos_2 = p.i;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseRecoveryOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBoolExpr()) break :blk_2 true;
-                p.i = pos_2;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBoolOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseRecoveryExpr()) break :blk_2 true;
-                p.i = pos_2;
-                break :blk_2 false;
+            if (try p.parseOrElseOp() and try p.parsePrefixExpr() and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseRecoveryNonmixingOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
             }) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseCatchExpr(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defCatchExpr);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parseCatchOp() and try p.parsePrefixExpr() and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseRecoveryNonmixingOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            }) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseRecoveryNonmixingOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defRecoveryNonmixingOp);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parseControlOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseCompareOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseBitwiseNonmixingOp()) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseControlOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defControlOp);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parseOrElseOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseCatchOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseAndOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseOrOp()) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
@@ -1032,21 +1069,18 @@ const Parser = struct {
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (blk_2: {
+            if (try p.parseCompareExpr() and blk_2: {
                 const pos_2 = p.i;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseAndOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBoolOrExpr()) break :blk_2 true;
+                if (try p.parseBoolAndExpr()) break :blk_2 true;
+                p.i = pos_2;
+                if (try p.parseBoolOrExpr()) break :blk_2 true;
                 p.i = pos_2;
                 if (blk_3: {
                     const pos_3 = p.i;
-                    const match_3 = try p.parseOrOp();
+                    const match_3 = try p.parseControlOp();
                     p.i = pos_3;
                     break :blk_3 !match_3;
-                } and try p.parseBoolAndExpr()) break :blk_2 true;
+                }) break :blk_2 true;
                 p.i = pos_2;
                 break :blk_2 false;
             }) break :blk_0 true;
@@ -1054,43 +1088,15 @@ const Parser = struct {
             break :blk_0 false;
         };
     }
-    pub fn parseBoolOrExpr(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBoolOrExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseCompareExpr() and blk_1: {
-                var i_1: usize = 0;
-                while (blk_3: {
-                    const pos_3 = p.i;
-                    if (try p.parseOrOp() and try p.parsePrefixExpr() and try p.parseCompareExpr()) break :blk_3 true;
-                    p.i = pos_3;
-                    break :blk_3 false;
-                }) {
-                    if (i_1 > max_depth) return error.MaxDepth;
-                    i_1 += 1;
-                }
-                break :blk_1 true;
-            } and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseOrOp();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
     pub fn parseBoolAndExpr(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBoolAndExpr);
+        const def_index = @intFromEnum(Def.defBoolAndExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parseCompareExpr() and blk_1: {
+            if (blk_1: {
+                var match_1 = false;
                 var i_1: usize = 0;
                 while (blk_3: {
                     const pos_3 = p.i;
@@ -1098,13 +1104,45 @@ const Parser = struct {
                     p.i = pos_3;
                     break :blk_3 false;
                 }) {
+                    match_1 = true;
                     if (i_1 > max_depth) return error.MaxDepth;
                     i_1 += 1;
                 }
-                break :blk_1 true;
+                break :blk_1 match_1;
             } and blk_1: {
                 const pos_1 = p.i;
-                const match_1 = try p.parseAndOp();
+                const match_1 = try p.parseControlOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            }) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseBoolOrExpr(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defBoolOrExpr);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (blk_1: {
+                var match_1 = false;
+                var i_1: usize = 0;
+                while (blk_3: {
+                    const pos_3 = p.i;
+                    if (try p.parseOrOp() and try p.parsePrefixExpr() and try p.parseCompareExpr()) break :blk_3 true;
+                    p.i = pos_3;
+                    break :blk_3 false;
+                }) {
+                    match_1 = true;
+                    if (i_1 > max_depth) return error.MaxDepth;
+                    i_1 += 1;
+                }
+                break :blk_1 match_1;
+            } and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseControlOp();
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
@@ -1119,155 +1157,23 @@ const Parser = struct {
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parseArithOrBitExpr() and (blk_3: {
+            if (try p.parseCompareOperand() and (blk_3: {
                 const pos_3 = p.i;
-                if (try p.parseCompareOp() and try p.parsePrefixExpr() and try p.parseArithOrBitExpr()) break :blk_3 true;
+                if (try p.parseCompareOp() and try p.parsePrefixExpr() and try p.parseCompareOperand()) break :blk_3 true;
                 p.i = pos_3;
                 break :blk_3 false;
             } or true) and blk_1: {
                 const pos_1 = p.i;
-                const match_1 = try p.parseCompareOp();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseArithOrBitExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defArithOrBitExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (blk_2: {
-                const pos_2 = p.i;
-                if (blk_3: {
+                const match_1 = blk_3: {
                     const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseOp();
+                    if (try p.parseCompareOp()) break :blk_3 true;
                     p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseAdditionExpr()) break :blk_2 true;
-                p.i = pos_2;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseArithmeticOp();
+                    if (try p.parseOrElseOp()) break :blk_3 true;
                     p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBitwiseExpr()) break :blk_2 true;
-                p.i = pos_2;
-                break :blk_2 false;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseBitwiseExpr(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBitwiseExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (blk_2: {
-                const pos_2 = p.i;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseOrOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseXorOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitShiftOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBitwiseAndExpr()) break :blk_2 true;
-                p.i = pos_2;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseAndOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseXorOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitShiftOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBitwiseOrExpr()) break :blk_2 true;
-                p.i = pos_2;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseAndOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseOrOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitShiftOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBitwiseXorExpr()) break :blk_2 true;
-                p.i = pos_2;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseAndOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseOrOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseBitwiseXorOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseBitShiftExpr()) break :blk_2 true;
-                p.i = pos_2;
-                break :blk_2 false;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseBitwiseAndExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseAndExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (blk_1: {
-                var i_1: usize = 0;
-                while (blk_3: {
-                    const pos_3 = p.i;
-                    if (try p.parseBitwiseAndOp() and try p.parsePrefixExpr()) break :blk_3 true;
+                    if (try p.parseCatchOp()) break :blk_3 true;
                     p.i = pos_3;
                     break :blk_3 false;
-                }) {
-                    if (i_1 > max_depth) return error.MaxDepth;
-                    i_1 += 1;
-                }
-                break :blk_1 true;
-            } and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseBitwiseAndOp();
+                };
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
@@ -1275,14 +1181,15 @@ const Parser = struct {
             break :blk_0 false;
         };
     }
-    pub fn parseBitwiseOrExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseOrExpr);
+    pub fn parseCompareOperand(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defCompareOperand);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
             if (blk_1: {
+                var match_1 = false;
                 var i_1: usize = 0;
                 while (blk_3: {
                     const pos_3 = p.i;
@@ -1290,28 +1197,41 @@ const Parser = struct {
                     p.i = pos_3;
                     break :blk_3 false;
                 }) {
+                    match_1 = true;
                     if (i_1 > max_depth) return error.MaxDepth;
                     i_1 += 1;
                 }
-                break :blk_1 true;
+                break :blk_1 match_1;
             } and blk_1: {
                 const pos_1 = p.i;
-                const match_1 = try p.parseBitwiseOrOp();
+                const match_1 = try p.parseBitwiseNonmixingOp();
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
             p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseBitwiseXorExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseXorExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
             if (blk_1: {
+                var match_1 = false;
+                var i_1: usize = 0;
+                while (blk_3: {
+                    const pos_3 = p.i;
+                    if (try p.parseBitwiseAndOp() and try p.parsePrefixExpr()) break :blk_3 true;
+                    p.i = pos_3;
+                    break :blk_3 false;
+                }) {
+                    match_1 = true;
+                    if (i_1 > max_depth) return error.MaxDepth;
+                    i_1 += 1;
+                }
+                break :blk_1 match_1;
+            } and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseBitwiseNonmixingOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            }) break :blk_0 true;
+            p.i = pos_0;
+            if (blk_1: {
+                var match_1 = false;
                 var i_1: usize = 0;
                 while (blk_3: {
                     const pos_3 = p.i;
@@ -1319,38 +1239,63 @@ const Parser = struct {
                     p.i = pos_3;
                     break :blk_3 false;
                 }) {
+                    match_1 = true;
                     if (i_1 > max_depth) return error.MaxDepth;
                     i_1 += 1;
                 }
-                break :blk_1 true;
+                break :blk_1 match_1;
             } and blk_1: {
                 const pos_1 = p.i;
-                const match_1 = try p.parseBitwiseXorOp();
+                const match_1 = try p.parseBitwiseNonmixingOp();
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
             p.i = pos_0;
+            if (try p.parseBitShiftOp() and try p.parsePrefixExpr() and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseBitwiseNonmixingOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            }) break :blk_0 true;
+            p.i = pos_0;
+            if (blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseBitOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            } and try p.parseAdditionExpr()) break :blk_0 true;
+            p.i = pos_0;
             break :blk_0 false;
         };
     }
-    pub fn parseBitShiftExpr(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBitShiftExpr);
+    pub fn parseBitOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defBitOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if ((blk_3: {
-                const pos_3 = p.i;
-                if (try p.parseBitShiftOp() and try p.parsePrefixExpr()) break :blk_3 true;
-                p.i = pos_3;
-                break :blk_3 false;
-            } or true) and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseBitShiftOp();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
+            if (try p.parseBitwiseOrOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseBitwiseAndOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseBitwiseXorOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseBitShiftOp()) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseBitwiseNonmixingOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defBitwiseNonmixingOp);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parseMultiplyNonmixingOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseAdditionOp()) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
@@ -1362,11 +1307,11 @@ const Parser = struct {
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parseMultiplyExpr() and blk_1: {
+            if (try p.parseMulOrModExpr() and blk_1: {
                 var i_1: usize = 0;
                 while (blk_3: {
                     const pos_3 = p.i;
-                    if (try p.parseAdditionOp() and try p.parsePrefixExpr() and try p.parseMultiplyExpr()) break :blk_3 true;
+                    if (try p.parseAdditionOp() and try p.parsePrefixExpr() and try p.parseMulOrModExpr()) break :blk_3 true;
                     p.i = pos_3;
                     break :blk_3 false;
                 }) {
@@ -1376,7 +1321,54 @@ const Parser = struct {
                 break :blk_1 true;
             } and blk_1: {
                 const pos_1 = p.i;
-                const match_1 = try p.parseAdditionOp();
+                const match_1 = blk_3: {
+                    const pos_3 = p.i;
+                    if (try p.parseAdditionOp()) break :blk_3 true;
+                    p.i = pos_3;
+                    if (try p.parseBitOp()) break :blk_3 true;
+                    p.i = pos_3;
+                    if (try p.parseOrElseOp()) break :blk_3 true;
+                    p.i = pos_3;
+                    if (try p.parseCatchOp()) break :blk_3 true;
+                    p.i = pos_3;
+                    break :blk_3 false;
+                };
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            }) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseMulOrModExpr(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defMulOrModExpr);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parseModExpr()) break :blk_0 true;
+            p.i = pos_0;
+            if (blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseModOp();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            } and try p.parseMultiplyExpr()) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseModExpr(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defModExpr);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parseModOp() and try p.parsePrefixExpr() and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parseMultiplyNonmixingOp();
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
@@ -1385,67 +1377,7 @@ const Parser = struct {
         };
     }
     pub fn parseMultiplyExpr(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defMultiplyExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseMultiplyNoChainOpTok() and try p.parsePrefixExpr() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseMultiplyNoChainOpTok();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseMultiplyExpr()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseMultiplyNoChainOpTok();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseMultiplyOp() and try p.parsePrefixExpr() and try p.parseMultiplyExpr()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseMultiplyOp();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryExpr);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (blk_2: {
-                const pos_2 = p.i;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseRecoveryCatchOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseRecoveryOrelseExpr()) break :blk_2 true;
-                p.i = pos_2;
-                if (blk_3: {
-                    const pos_3 = p.i;
-                    const match_3 = try p.parseRecoveryOrelseOp();
-                    p.i = pos_3;
-                    break :blk_3 !match_3;
-                } and try p.parseRecoveryCatchExpr()) break :blk_2 true;
-                p.i = pos_2;
-                break :blk_2 false;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryOrelseExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryOrelseExpr);
+        const def_index = @intFromEnum(Def.defMultiplyExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1455,7 +1387,7 @@ const Parser = struct {
                 var i_1: usize = 0;
                 while (blk_3: {
                     const pos_3 = p.i;
-                    if (try p.parseRecoveryOrelseOp() and try p.parsePrefixExpr()) break :blk_3 true;
+                    if (try p.parseMultiplyOp() and try p.parsePrefixExpr()) break :blk_3 true;
                     p.i = pos_3;
                     break :blk_3 false;
                 }) {
@@ -1465,7 +1397,7 @@ const Parser = struct {
                 break :blk_1 true;
             } and blk_1: {
                 const pos_1 = p.i;
-                const match_1 = try p.parseRecoveryOrelseOp();
+                const match_1 = try p.parseMultiplyNonmixingOp();
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
@@ -1473,31 +1405,22 @@ const Parser = struct {
             break :blk_0 false;
         };
     }
-    pub fn parseRecoveryCatchExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryCatchExpr);
+    pub fn parseMultiplyNonmixingOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defMultiplyNonmixingOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (blk_1: {
-                var i_1: usize = 0;
-                while (blk_3: {
-                    const pos_3 = p.i;
-                    if (try p.parseRecoveryCatchOp() and try p.parsePrefixExpr()) break :blk_3 true;
-                    p.i = pos_3;
-                    break :blk_3 false;
-                }) {
-                    if (i_1 > max_depth) return error.MaxDepth;
-                    i_1 += 1;
-                }
-                break :blk_1 true;
-            } and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parseRecoveryCatchOp();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
+            if (try p.parseMultiplyOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseModOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseBitOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseOrElseOp()) break :blk_0 true;
+            p.i = pos_0;
+            if (try p.parseCatchOp()) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
@@ -2502,44 +2425,6 @@ const Parser = struct {
             break :blk_0 false;
         };
     }
-    pub fn parseBoolOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBoolOp);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseBoolOpTok() and try p.parsepost_op_white()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepre_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseBoolOpTok() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepost_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseBoolOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBoolOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseKEYWORD_and()) break :blk_0 true;
-            p.i = pos_0;
-            if (try p.parseKEYWORD_or()) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
     pub fn parseOrOp(p: *Parser) Error!bool {
         const def_index = @backingInt(Def.defOrOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
@@ -2630,58 +2515,6 @@ const Parser = struct {
             if (try p.parseLARROWEQUAL()) break :blk_0 true;
             p.i = pos_0;
             if (try p.parseRARROWEQUAL()) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseBitwiseOp(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBitwiseOp);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseBitwiseOpTok() and try p.parsepost_op_white()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepre_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseBitwiseOpTok() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepost_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseBitwiseOpTok(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBitwiseOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseAMPERSAND() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = (p.i < p.source.len and switch (p.source[p.i]) {
-                    '&'...'&',
-                    => blk_2: {
-                        p.i += 1;
-                        break :blk_2 true;
-                    },
-                    else => false,
-                });
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            if (try p.parseCARET()) break :blk_0 true;
-            p.i = pos_0;
-            if (try p.parsePIPE()) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
@@ -2806,8 +2639,56 @@ const Parser = struct {
             break :blk_0 false;
         };
     }
+    pub fn parseCatchOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defCatchOp);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parsepre_op_white() and try p.parseKEYWORD_catch() and try p.parsepost_op_white() and (try p.parsePayload() or true)) break :blk_0 true;
+            p.i = pos_0;
+            if (blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parsepre_op_white();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            } and try p.parseKEYWORD_catch() and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parsepost_op_white();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            } and (try p.parsePayload() or true)) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
+    pub fn parseOrElseOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defOrElseOp);
+        if (p.depths[def_index] > max_depth) return error.MaxDepth;
+        p.depths[def_index] += 1;
+        defer p.depths[def_index] -= 1;
+        return blk_0: {
+            const pos_0 = p.i;
+            if (try p.parsepre_op_white() and try p.parseKEYWORD_orelse() and try p.parsepost_op_white()) break :blk_0 true;
+            p.i = pos_0;
+            if (blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parsepre_op_white();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            } and try p.parseKEYWORD_orelse() and blk_1: {
+                const pos_1 = p.i;
+                const match_1 = try p.parsepost_op_white();
+                p.i = pos_1;
+                break :blk_1 !match_1;
+            }) break :blk_0 true;
+            p.i = pos_0;
+            break :blk_0 false;
+        };
+    }
     pub fn parseBitShiftOp(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBitShiftOp);
+        const def_index = @intFromEnum(Def.defBitShiftOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2831,7 +2712,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitShiftOpTok(p: *Parser) Error!bool {
-        const def_index = @backingInt(Def.defBitShiftOpTok);
+        const def_index = @intFromEnum(Def.defBitShiftOpTok);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2842,44 +2723,6 @@ const Parser = struct {
             if (try p.parseRARROW2()) break :blk_0 true;
             p.i = pos_0;
             if (try p.parseLARROW2PIPE()) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseArithmeticOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defArithmeticOp);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseArithmeticOpTok() and try p.parsepost_op_white()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepre_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseArithmeticOpTok() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepost_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseArithmeticOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defArithmeticOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseAdditionOpTok()) break :blk_0 true;
-            p.i = pos_0;
-            if (try p.parseMultiplyOpTok()) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
@@ -2969,8 +2812,6 @@ const Parser = struct {
             p.i = pos_0;
             if (try p.parseSLASH()) break :blk_0 true;
             p.i = pos_0;
-            if (try p.parsePERCENT()) break :blk_0 true;
-            p.i = pos_0;
             if (try p.parseASTERISKPERCENT()) break :blk_0 true;
             p.i = pos_0;
             if (try p.parseASTERISKPIPE()) break :blk_0 true;
@@ -2978,148 +2819,26 @@ const Parser = struct {
             break :blk_0 false;
         };
     }
-    pub fn parseMultiplyNoChainOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defMultiplyNoChainOp);
+    pub fn parseModOp(p: *Parser) Error!bool {
+        const def_index = @intFromEnum(Def.defModOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseMultiplyNoChainOpTok() and try p.parsepost_op_white()) break :blk_0 true;
+            if (try p.parsepre_op_white() and try p.parsePERCENT() and try p.parsepost_op_white()) break :blk_0 true;
             p.i = pos_0;
             if (blk_1: {
                 const pos_1 = p.i;
                 const match_1 = try p.parsepre_op_white();
                 p.i = pos_1;
                 break :blk_1 !match_1;
-            } and try p.parseMultiplyNoChainOpTok() and blk_1: {
+            } and try p.parsePERCENT() and blk_1: {
                 const pos_1 = p.i;
                 const match_1 = try p.parsepost_op_white();
                 p.i = pos_1;
                 break :blk_1 !match_1;
             }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseMultiplyNoChainOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defMultiplyNoChainOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsePERCENT()) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryOp);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseRecoveryOpTok() and try p.parsepost_op_white()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepre_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseRecoveryOpTok() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepost_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseKEYWORD_catch()) break :blk_0 true;
-            p.i = pos_0;
-            if (try p.parseKEYWORD_orelse()) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryCatchOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryCatchOp);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseRecoveryCatchOpTok() and try p.parsepost_op_white() and (try p.parsePayload() or true)) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepre_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseRecoveryCatchOpTok() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepost_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and (try p.parsePayload() or true)) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryCatchOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryCatchOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseKEYWORD_catch()) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryOrelseOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryOrelseOp);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parsepre_op_white() and try p.parseRecoveryOrelseOpTok() and try p.parsepost_op_white()) break :blk_0 true;
-            p.i = pos_0;
-            if (blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepre_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            } and try p.parseRecoveryOrelseOpTok() and blk_1: {
-                const pos_1 = p.i;
-                const match_1 = try p.parsepost_op_white();
-                p.i = pos_1;
-                break :blk_1 !match_1;
-            }) break :blk_0 true;
-            p.i = pos_0;
-            break :blk_0 false;
-        };
-    }
-    pub fn parseRecoveryOrelseOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryOrelseOpTok);
-        if (p.depths[def_index] > max_depth) return error.MaxDepth;
-        p.depths[def_index] += 1;
-        defer p.depths[def_index] -= 1;
-        return blk_0: {
-            const pos_0 = p.i;
-            if (try p.parseKEYWORD_orelse()) break :blk_0 true;
             p.i = pos_0;
             break :blk_0 false;
         };
