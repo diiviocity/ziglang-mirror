@@ -1636,7 +1636,6 @@ const PrecClass = struct {
             setMajorRelation(&order, relation[0], .gt, relation[1]);
         }
 
-        //setMinorRelation(&order, .arithmetic_product_chainable, .eq, .arithmetic_product_nonchainable);
         setMinorRelation(&order, .arithmetic_mod_nonchainable, .gt, .arithmetic_sum);
         setMinorRelation(&order, .arithmetic_product_chainable, .gt, .arithmetic_sum);
 
@@ -1770,10 +1769,12 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32
 
     while (true) {
         const tok_tag = p.tokenTag(p.tok_i);
-        const info = operTable[@as(usize, @intCast(@intFromEnum(tok_tag)))];
+        const info = operTable[@intFromEnum(tok_tag)];
 
-        const v16_rel = info.prec.v16_cmp(min_exc_prec);
         const rel = info.prec.cmp(min_exc_prec) orelse b: {
+            const prev_op_tok_tag = p.tokenTag(prev_operator_token);
+            const prev_op_info = operTable[@intFromEnum(prev_op_tok_tag)];
+            const v16_rel = prev_op_info.prec.v16_cmp(info.prec);
             try p.warnMsg(.{
                 .tag = .ambiguous_operator_precedence,
                 .is_note = false,
@@ -1841,11 +1842,6 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32
         if (tok_tag == .keyword_catch) {
             _ = try p.parsePayload();
         }
-        prev_operator_token = oper_token;
-        const rhs = try p.parseExprPrecedence(info.prec, prev_operator_token) orelse {
-            try p.warn(.expected_expr);
-            return node;
-        };
 
         // Check for whitespace error before parsing the rhs to facilitate fuzzing.
         // Consider the case where there is a mismatched whitespace error but the rhs
@@ -1867,6 +1863,12 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32
                 try p.warnMsg(.{ .tag = .mismatched_binary_op_whitespace, .token = oper_token });
             }
         }
+
+        prev_operator_token = oper_token;
+        const rhs = try p.parseExprPrecedence(info.prec, prev_operator_token) orelse {
+            try p.warn(.expected_expr);
+            return node;
+        };
 
         node = try p.addNode(.{
             .tag = info.tag,

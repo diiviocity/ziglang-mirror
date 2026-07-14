@@ -555,15 +555,8 @@ pub fn renderError(tree: Ast, parse_error: Error, w: *Writer) Writer.Error!void 
         .var_const_decl => {
             return w.writeAll("use 'var' or 'const' to declare variable");
         },
-        .extra_for_capture => {
-            return w.writeAll("extra capture in for loop");
-        },
-        .for_input_not_captured => {
-            return w.writeAll("for input is not captured");
-        },
         .ambiguous_operator_precedence => {
-            return w.print("ambiguous operator precedence with operators … {s} … {s} …; use parentheses to disambiguate", 
-            .{
+            return w.print("ambiguous operator precedence with operators … {s} … {s} …; use parentheses to disambiguate", .{
                 tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
                 tree.tokenTag(parse_error.token).lexeme().?,
             });
@@ -579,15 +572,13 @@ pub fn renderError(tree: Ast, parse_error: Error, w: *Writer) Writer.Error!void 
             });
         },
         .hint_operator_precedence_left => {
-            return w.print("did you mean `(… {s} …) {s} …` ?", 
-            .{
+            return w.print("did you mean `(… {s} …) {s} …` ?", .{
                 tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
                 tree.tokenTag(parse_error.token).lexeme().?,
             });
         },
         .hint_operator_precedence_right => {
-            return w.print("did you mean `… {s} (… {s} …)` ?", 
-            .{
+            return w.print("did you mean `… {s} (… {s} …)` ?", .{
                 tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
                 tree.tokenTag(parse_error.token).lexeme().?,
             });
@@ -2930,8 +2921,6 @@ pub const Error = struct {
         expected_var_const,
         wrong_equal_var_decl,
         var_const_decl,
-        extra_for_capture,
-        for_input_not_captured,
         ambiguous_operator_precedence,
         previous_ambiguous_operator,
         hint_operator_precedence_left,

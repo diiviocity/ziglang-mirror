@@ -3052,6 +3052,7 @@ test "zig fmt: ambiguous precedence" {
         \\test "ambiguous precedence" {
         \\    a & b << c;
         \\    a << b + c;
+        \\    a << b | c;
         \\    a ^ b & c;
         \\    a | b ^ c;
         \\    a or b and c;
@@ -3061,11 +3062,26 @@ test "zig fmt: ambiguous precedence" {
         \\
     , &[_]Error{
         .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_right,
         .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_right,
         .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_left,
         .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_left,
         .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_left,
         .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_right,
+        .ambiguous_operator_precedence,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_left,
         .illegal_chained_operators,
     });
 }
@@ -7054,6 +7070,7 @@ test "recovery: missing comma" {
     , &[_]Error{
         .expected_comma_after_switch_prong,
         .expected_comma_after_switch_prong,
+        .mismatched_binary_op_whitespace,
         .expected_expr,
     });
 }
