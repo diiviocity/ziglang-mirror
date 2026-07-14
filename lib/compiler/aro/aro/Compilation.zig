@@ -269,7 +269,7 @@ fn generateSystemDefines(comp: *Compilation, w: *Io.Writer) !void {
     const gnuc_version = comp.langopts.gnuc_version orelse comp.langopts.emulate.defaultGccVersion();
     if (gnuc_version > 0) {
         try w.print("#define __GNUC__ {d}\n", .{gnuc_version / 10_000});
-        try w.print("#define __GNUC_MINOR__ {d}\n", .{gnuc_version / 100 % 100});
+        try w.print("#define __GNUC_MINOR__ {d}\n", .{(gnuc_version / 100) % 100});
         try w.print("#define __GNUC_PATCHLEVEL__ {d}\n", .{gnuc_version % 100});
     }
 
