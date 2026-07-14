@@ -30162,9 +30162,9 @@ fn coerceArrayLike(
         }
     }
 
-    // Same element type without padding bits means the array and vector have
-    // the same memory layout, so a runtime coercion can be lowered as a single
-    // vector load instead of element-wise.
+    // Same element type without padding bits and equal total size means the
+    // array and vector have the same memory layout, so a runtime coercion can
+    // be lowered as a single vector load instead of element-wise.
     if (dest_ty.isVector(zcu) and
         inst_ty.zigTypeTag(zcu) == .array and
         inst_ty.sentinel(zcu) == null and
@@ -30173,7 +30173,8 @@ fn coerceArrayLike(
     {
         const inst_elem_ty = inst_ty.childType(zcu);
         if (inst_elem_ty.toIntern() == dest_elem_ty.toIntern() and
-            dest_elem_ty.bitSize(zcu) == 8 * dest_elem_ty.abiSize(zcu))
+            dest_elem_ty.bitSize(zcu) == 8 * dest_elem_ty.abiSize(zcu) and
+            dest_ty.abiSize(zcu) == inst_ty.abiSize(zcu))
         {
             try sema.requireRuntimeBlock(block, inst_src, null);
             const arr_align = inst_ty.abiAlignment(zcu);

@@ -276,6 +276,18 @@ test "array to vector - runtime, same element type" {
             _ = &s16;
             const v16: @Vector(8, i16) = s16;
             try expect(v16[4] == -500 and v16[7] == 800);
+
+            // vector ABI size exceeds array size (tail padding) - must not
+            // take the vector-load fast path
+            var p3: [3]u32 = .{ 0xaaaa5555, 0xbbbb6666, 0xcccc7777 };
+            _ = &p3;
+            const pv: @Vector(3, u32) = p3;
+            try expect(pv[0] == 0xaaaa5555 and pv[2] == 0xcccc7777);
+
+            var p5: [5]u8 = .{ 1, 2, 3, 4, 5 };
+            _ = &p5;
+            const p5v: @Vector(5, u8) = p5;
+            try expect(p5v[0] == 1 and p5v[4] == 5);
         }
     };
     try S.doTheTest();
