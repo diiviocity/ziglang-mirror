@@ -574,6 +574,20 @@ pub fn renderError(tree: Ast, parse_error: Error, w: *Writer) Writer.Error!void 
         .illegal_chained_operators => {
             return w.writeAll("repetition of non-chainable operators; please use parentheses if this is intended");
         },
+        .hint_operator_precedence_left => {
+            return w.print("did you mean `(… {s} …) {s} …` ?", 
+            .{
+                tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
+                tree.tokenTag(parse_error.token).lexeme().?,
+            });
+        },
+        .hint_operator_precedence_right => {
+            return w.print("did you mean `… {s} (… {s} …)` ?", 
+            .{
+                tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
+                tree.tokenTag(parse_error.token).lexeme().?,
+            });
+        },
 
         .invalid_byte => {
             const tok_slice = tree.source[tree.tokens.items(.start)[parse_error.token]..];
@@ -2916,6 +2930,8 @@ pub const Error = struct {
         for_input_not_captured,
         ambiguous_operator_precedence,
         previous_ambiguous_operator,
+        hint_operator_precedence_left,
+        hint_operator_precedence_right,
         illegal_chained_operators,
 
         zig_style_container,
