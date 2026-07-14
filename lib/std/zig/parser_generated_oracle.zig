@@ -1001,7 +1001,21 @@ const Parser = struct {
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parseOrElseOp() and try p.parsePrefixExpr() and blk_1: {
+            if (blk_1: {
+                var match_1 = false;
+                var i_1: usize = 0;
+                while (blk_3: {
+                    const pos_3 = p.i;
+                    if (try p.parseOrElseOp() and try p.parsePrefixExpr()) break :blk_3 true;
+                    p.i = pos_3;
+                    break :blk_3 false;
+                }) {
+                    match_1 = true;
+                    if (i_1 > max_depth) return error.MaxDepth;
+                    i_1 += 1;
+                }
+                break :blk_1 match_1;
+            } and blk_1: {
                 const pos_1 = p.i;
                 const match_1 = try p.parseRecoveryNonmixingOp();
                 p.i = pos_1;
@@ -1018,7 +1032,21 @@ const Parser = struct {
         defer p.depths[def_index] -= 1;
         return blk_0: {
             const pos_0 = p.i;
-            if (try p.parseCatchOp() and try p.parsePrefixExpr() and blk_1: {
+            if (blk_1: {
+                var match_1 = false;
+                var i_1: usize = 0;
+                while (blk_3: {
+                    const pos_3 = p.i;
+                    if (try p.parseCatchOp() and try p.parsePrefixExpr()) break :blk_3 true;
+                    p.i = pos_3;
+                    break :blk_3 false;
+                }) {
+                    match_1 = true;
+                    if (i_1 > max_depth) return error.MaxDepth;
+                    i_1 += 1;
+                }
+                break :blk_1 match_1;
+            } and blk_1: {
                 const pos_1 = p.i;
                 const match_1 = try p.parseRecoveryNonmixingOp();
                 p.i = pos_1;

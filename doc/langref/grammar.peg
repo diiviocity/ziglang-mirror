@@ -129,8 +129,8 @@ SingleAssignExpr <- Expr (AssignOp Expr / !AssignOp)
 
 Expr <- PrefixExpr (OrElseExpr / CatchExpr / BoolExpr)
 
-OrElseExpr <- OrElseOp PrefixExpr !RecoveryNonmixingOp
-CatchExpr <- CatchOp PrefixExpr !RecoveryNonmixingOp
+OrElseExpr <- (OrElseOp PrefixExpr)+ !RecoveryNonmixingOp
+CatchExpr <- (CatchOp PrefixExpr)+ !RecoveryNonmixingOp
 RecoveryNonmixingOp <- ControlOp / CompareOp / BitwiseNonmixingOp
 ControlOp <- OrElseOp / CatchOp / AndOp / OrOp
 
