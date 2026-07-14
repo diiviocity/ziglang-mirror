@@ -1785,7 +1785,7 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32
                 .is_note = true,
                 .token = prev_operator_token,
             });
-            if (v16_rel == .gt or v16_rel == .eq) {
+            if (v16_rel == .lt or v16_rel == .eq) {
                 try p.warnMsg(.{
                     .tag = .hint_operator_precedence_left,
                     .is_note = true,
@@ -1812,7 +1812,23 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32
             if (info.prec.group == .comparison) {
                 try p.warn(.chained_comparison_operators);
             } else {
-                try p.warn(.illegal_chained_operators);
+                try p.warnMsg(.{
+                    .tag = .illegal_chained_operators,
+                    .is_note = false,
+                    .token = p.tok_i,
+                    .extra = .{ .offset = p.tok_i - prev_operator_token },
+                });
+                try p.warnMsg(.{
+                    .tag = .previous_ambiguous_operator,
+                    .is_note = true,
+                    .token = prev_operator_token,
+                });
+                try p.warnMsg(.{
+                    .tag = .hint_operator_precedence_left,
+                    .is_note = true,
+                    .token = p.tok_i,
+                    .extra = .{ .offset = p.tok_i - prev_operator_token },
+                });
             }
         }
 
