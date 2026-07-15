@@ -3083,6 +3083,8 @@ test "zig fmt: ambiguous precedence" {
         .previous_ambiguous_operator,
         .hint_operator_precedence_left,
         .illegal_chained_operators,
+        .previous_ambiguous_operator,
+        .hint_operator_precedence_left,
     });
 }
 

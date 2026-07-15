@@ -565,8 +565,7 @@ pub fn renderError(tree: Ast, parse_error: Error, w: *Writer) Writer.Error!void 
             return w.writeAll("previous ambiguous operator here");
         },
         .illegal_chained_operators => {
-            return w.print("repetition of non-chainable operators … {s} … {s} …; use parentheses to disambiguate", 
-            .{
+            return w.print("repetition of non-chainable operators … {s} … {s} …; use parentheses to disambiguate", .{
                 tree.tokenTag(parse_error.token - @as(u32, @intCast(parse_error.extra.offset))).lexeme().?,
                 tree.tokenTag(parse_error.token).lexeme().?,
             });
