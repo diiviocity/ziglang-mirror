@@ -1864,29 +1864,29 @@ const B = error{Two};
       {#header_close#}
       {#header_open|Precedence#}
       {#header_open|Partial Operator Precedence#}
-      Zig features partial operator precedence, that is, not every operator has a defined precedence with other operators. Because of this, ambiguous operator mixing is prohibited, parentheses become mandatory, and the code becomes auto-descriptive. 
+      Zig features partial operator precedence: not every operator has a defined precedence with other operators. Mixing operators with ambiguous precedences is prohibited and parentheses are mandatory. Consequently valid code is auto-descriptive. 
       </p>
       <p>
       Operators fall into two categories: <strong>Chaining</strong> and <strong>Non-Chaining</strong>. 
       </p>
       <p>
-      <strong>Chaining</strong> may freely be chained with as many operators inside the same category without issue. 
+      <strong>Chaining</strong> operators may freely be chained with as many operators inside the same category without issue. Such operators are all left associative.
       </p>
       {#code|chained_sibling_operators.zig#}
       <p>
-      <strong>Non-Chaining</strong> operators cannot be chained with itself nor others in its category.
+      <strong>Non-Chaining</strong> operators cannot be chained with themselves nor others in its category. Such operators have no associativity and require parentheses.
       </p>
       {#code|nonchaining_sibling_operators.zig#}
       <p>
-      Mixing two operators from different categories is allowed if and only if there is a directed edge from one category to another. That is, one of them has a well defined higher precedence and binds tighter.
+      Mixing two operators from different categories is allowed if and only if one has an unambiguous higher precedence than the other. Graphically this is conveyed by a directed edge in the {#link|Flowchart#} below. 
       </p>
       {#code|operator_precedence.zig#}
       <p>
-      If you mix operators without a well defined precedence a compile error will be emitted pointing to the two offending operators. Additionally, a bracketing will be sugguested based on the table from 0.16.0.
+      Mixing operators without a well defined precedence will emit a compile error pointing to the two offending operators. Additionally, a bracketing will be suggested based on the table from 0.16.0.
       </p>
       {#code|ambiguous_precedence_orelse_ne.zig#}
       <p>
-      As we can see, this being ambiguous caught what otherwise might have been just a syntactic bug, but depending on the operators could be trickier.
+      The above example might have been caught as a semantic error, but that is not generally true depending on the operands and operators.
       </p>
       {#code|ambiguous_precedence_mul_bitand.zig#}
       {#code|ambiguous_precedence_shift_sub.zig#}
