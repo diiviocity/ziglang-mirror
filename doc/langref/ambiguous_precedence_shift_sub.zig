@@ -3,7 +3,7 @@ test "ambiguous precedence" {
     const y: u6 = 63;
     
     // We probably meant `(x << y) - 1`
-    // But thats now how it would have compiled
+    // But thats not how it would have compiled
     _ = x << y - 1;
 }
 
