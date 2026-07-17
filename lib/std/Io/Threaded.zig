@@ -3881,7 +3881,14 @@ fn fileStatPosix(userdata: ?*anyopaque, file: File) File.StatError!File.Stat {
     const syscall: Syscall = try .start();
     while (true) {
         var stat = std.mem.zeroes(posix.Stat);
-        switch (posix.errno(fstat_sym(file.handle, &stat))) {
+
+        // fstat doesn't accept AT_FDCWD on some POSIX systems. Use fstatat with "." instead.
+        const rc = if (file.handle == posix.AT.FDCWD)
+            fstatat_sym(posix.AT.FDCWD, ".", &stat, 0)
+        else
+            fstat_sym(file.handle, &stat);
+
+        switch (posix.errno(rc)) {
             .SUCCESS => {
                 syscall.finish();
                 return statFromPosix(&stat);
@@ -6932,6 +6939,42 @@ fn fileRealPathPosix(userdata: ?*anyopaque, file: File, out_buffer: []u8) File.R
 }
 
 fn realPathPosix(fd: posix.fd_t, out_buffer: []u8) File.RealPathError!usize {
+    // AT_FDCWD isn't a real file descriptor. Open "." to get a valid one.
+    if (fd == posix.AT.FDCWD) {
+        var flags: posix.O = .{};
+        if (@hasField(posix.O, "CLOEXEC")) flags.CLOEXEC = true;
+        if (@hasField(posix.O, "PATH")) flags.PATH = true;
+
+        const dot_fd: posix.fd_t = fd_block: {
+            const syscall: Syscall = try .start();
+            while (true) {
+                const rc = openat_sym(posix.AT.FDCWD, ".", flags, @as(posix.mode_t, 0));
+                switch (posix.errno(rc)) {
+                    .SUCCESS => {
+                        syscall.finish();
+                        break :fd_block @intCast(rc);
+                    },
+                    .INTR => {
+                        try syscall.checkCancel();
+                        continue;
+                    },
+                    else => |err| {
+                        syscall.finish();
+                        switch (err) {
+                            .ACCES => return error.AccessDenied,
+                            .BADF => return error.FileNotFound,
+                            .NOENT => return error.FileNotFound,
+                            .NOMEM => return error.SystemResources,
+                            else => return posix.unexpectedErrno(err),
+                        }
+                    },
+                }
+            }
+        };
+        defer closeFd(dot_fd);
+        return realPathPosix(dot_fd, out_buffer);
+    }
+
     switch (native_os) {
         .dragonfly, .driverkit, .ios, .maccatalyst, .macos, .tvos, .visionos, .watchos => {
             var sufficient_buffer: [posix.PATH_MAX]u8 = undefined;
@@ -8564,6 +8607,38 @@ fn dirSetOwnerPosix(userdata: ?*anyopaque, dir: Dir, owner: ?File.Uid, group: ?F
 
 fn posixFchown(fd: posix.fd_t, uid: posix.uid_t, gid: posix.gid_t) File.SetOwnerError!void {
     comptime assert(have_fchown);
+
+    // fchown doesn't accept AT_FDCWD on some POSIX systems. Use fchownat instead.
+    if (fd == posix.AT.FDCWD) {
+        const syscall: Syscall = try .start();
+        while (true) {
+            switch (posix.errno(posix.system.fchownat(posix.AT.FDCWD, ".", uid, gid, 0))) {
+                .SUCCESS => return syscall.finish(),
+                .INTR => {
+                    try syscall.checkCancel();
+                    continue;
+                },
+                else => |e| {
+                    syscall.finish();
+                    switch (e) {
+                        .BADF => |err| return errnoBug(err),
+                        .FAULT => |err| return errnoBug(err),
+                        .INVAL => |err| return errnoBug(err),
+                        .ACCES => return error.AccessDenied,
+                        .IO => return error.InputOutput,
+                        .LOOP => return error.SymLinkLoop,
+                        .NOENT => return error.FileNotFound,
+                        .NOMEM => return error.SystemResources,
+                        .NOTDIR => return error.FileNotFound,
+                        .PERM => return error.PermissionDenied,
+                        .ROFS => return error.ReadOnlyFileSystem,
+                        else => |err| return posix.unexpectedErrno(err),
+                    }
+                },
+            }
+        }
+    }
+
     const syscall: Syscall = try .start();
     while (true) {
         switch (posix.errno(posix.system.fchown(fd, uid, gid))) {
@@ -9090,6 +9165,43 @@ fn fileSetPermissions(userdata: ?*anyopaque, file: File, permissions: File.Permi
 
 fn setPermissionsPosix(fd: posix.fd_t, mode: posix.mode_t) File.SetPermissionsError!void {
     comptime assert(have_fchmod);
+
+    // fchmod doesn't accept AT_FDCWD on some POSIX systems. Use fchmodat instead.
+    if (fd == posix.AT.FDCWD) {
+        const syscall: Syscall = try .start();
+        while (true) {
+            const rc = if (have_fchmodat_flags or builtin.link_libc)
+                posix.system.fchmodat(posix.AT.FDCWD, ".", mode, 0)
+            else
+                posix.system.fchmodat(posix.AT.FDCWD, ".", mode);
+
+            switch (posix.errno(rc)) {
+                .SUCCESS => return syscall.finish(),
+                .INTR => {
+                    try syscall.checkCancel();
+                    continue;
+                },
+                else => |e| {
+                    syscall.finish();
+                    switch (e) {
+                        .BADF => |err| return errnoBug(err),
+                        .FAULT => |err| return errnoBug(err),
+                        .INVAL => |err| return errnoBug(err),
+                        .ACCES => return error.AccessDenied,
+                        .IO => return error.InputOutput,
+                        .LOOP => return error.SymLinkLoop,
+                        .NOENT => return error.FileNotFound,
+                        .NOMEM => return error.SystemResources,
+                        .NOTDIR => return error.FileNotFound,
+                        .PERM => return error.PermissionDenied,
+                        .ROFS => return error.ReadOnlyFileSystem,
+                        else => |err| return posix.unexpectedErrno(err),
+                    }
+                },
+            }
+        }
+    }
+
     const syscall: Syscall = try .start();
     while (true) {
         switch (posix.errno(posix.system.fchmod(fd, mode))) {
