@@ -139,11 +139,7 @@ pub fn deinit(tree: *Ast, gpa: Allocator) void {
 }
 
 pub const Mode = enum { zig, zon };
-pub const ParseOptions = struct {
-    recover: bool = true,
-    mode: Mode = .zig,
-    use_old_precedence: bool = false
-};
+pub const ParseOptions = struct { recover: bool = true, mode: Mode = .zig, use_old_precedence: bool = false };
 
 /// Result should be freed with tree.deinit() when there are
 /// no more references to any of the tokens or nodes.
