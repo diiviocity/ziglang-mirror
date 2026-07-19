@@ -16,6 +16,8 @@ ais: *AutoIndentingStream,
 tree: Ast,
 fixups: Fixups,
 
+most_recent_index: Ast.TokenIndex = undefined,
+
 const indent_delta = 4;
 const asm_indent_delta = 2;
 
@@ -564,7 +566,11 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
             if (paren_right) try ais.writeByte('(');
             try renderExpression(r, rhs, .none);
             if (paren_right) try ais.writeByte(')');
-            try renderOnlySpace(r, space);
+            //try renderOnlySpace(r, space);
+            const most_recent = r.most_recent_index;
+            //std.debug.print("Most recent for op `{}` is {}\n", .{center_tag, tree.nodeTag(most_recent)});
+            const lexeme = tokenSliceForRender(tree, most_recent);
+            try renderSpace(r, most_recent, lexeme.len, space);
 
             ais.popIndent();
         },
@@ -2687,6 +2693,7 @@ fn renderExpressionComma(r: *Render, node: Ast.Node.Index, space: Space) Error!v
 fn renderTokenComma(r: *Render, token: Ast.TokenIndex, space: Space) Error!void {
     const tree = r.tree;
     const maybe_comma = token + 1;
+    r.most_recent_index = token;
     if (tree.tokenTag(maybe_comma) == .comma and space != .comma) {
         try renderToken(r, token, .none);
         return renderToken(r, maybe_comma, space);
@@ -2740,6 +2747,7 @@ fn renderToken(r: *Render, token_index: Ast.TokenIndex, space: Space) Error!void
     const tree = r.tree;
     const ais = r.ais;
     const lexeme = tokenSliceForRender(tree, token_index);
+    r.most_recent_index = token_index;
     try ais.writeAll(lexeme);
     try renderSpace(r, token_index, lexeme.len, space);
 }
@@ -2748,6 +2756,7 @@ fn renderTokenOverrideSpaceMode(r: *Render, token_index: Ast.TokenIndex, space: 
     const tree = r.tree;
     const ais = r.ais;
     const lexeme = tokenSliceForRender(tree, token_index);
+    r.most_recent_index = token_index;
     try ais.writeAll(lexeme);
     ais.enableSpaceMode(override_space);
     defer ais.disableSpaceMode();
@@ -2832,6 +2841,7 @@ fn renderIdentifier(r: *Render, token_index: Ast.TokenIndex, space: Space, quote
     const tree = r.tree;
     assert(tree.tokenTag(token_index) == .identifier);
     const lexeme = tokenSliceForRender(tree, token_index);
+    r.most_recent_index = token_index;
 
     if (r.fixups.rename_identifiers.get(lexeme)) |mangled| {
         try r.ais.writeAll(mangled);
@@ -3108,7 +3118,7 @@ fn renderExtraNewlineToken(r: *Render, token_index: Ast.TokenIndex) Error!void {
 
     // If there is a immediately preceding comment or doc_comment,
     // skip it because required extra newline has already been rendered.
-     if (mem.find(u8, tree.source[prev_token_end..token_start], "//") != null) return;
+    if (mem.find(u8, tree.source[prev_token_end..token_start], "//") != null) return;
     if (tree.isTokenPrecededByTags(token_index, &.{.doc_comment})) return;
 
     // Iterate backwards to the end of the previous token, stopping if a
