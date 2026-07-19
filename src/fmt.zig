@@ -41,6 +41,7 @@ const Fmt = struct {
     stdout_writer: *Io.File.Writer,
 
     complexity: bool,
+    fix_precedence: bool,
     total_tokens: u64,
     total_nodes: u64,
 
@@ -54,6 +55,7 @@ pub fn run(gpa: Allocator, arena: Allocator, io: Io, args: []const []const u8) !
     var check_ast_flag = false;
     var force_zon = false;
     var complexity = false;
+    var fix_precedence = false;
 
     var input_files = std.array_list.Managed([]const u8).init(gpa);
     defer input_files.deinit();
@@ -95,6 +97,8 @@ pub fn run(gpa: Allocator, arena: Allocator, io: Io, args: []const []const u8) !
                     try excluded_files.append(next_arg);
                 } else if (mem.eql(u8, arg, "--zon")) {
                     force_zon = true;
+                } else if (mem.eql(u8, arg, "--upgrade")) {
+                    fix_precedence = true;
                 } else {
                     fatal("unrecognized parameter: {q}", .{arg});
                 }
@@ -188,6 +192,7 @@ pub fn run(gpa: Allocator, arena: Allocator, io: Io, args: []const []const u8) !
         .out_buffer = .init(gpa),
         .stdout_writer = &stdout_writer,
         .complexity = complexity,
+        .fix_precedence = fix_precedence,
         .total_tokens = 0,
         .total_nodes = 0,
     };
@@ -315,7 +320,7 @@ fn fmtPathFile(
         break :mode .zig;
     };
 
-    var tree = try std.zig.Ast.parse(gpa, source_code, .{ .mode = mode });
+    var tree = try std.zig.Ast.parse(gpa, source_code, .{ .mode = mode, .use_old_precedence = fmt.fix_precedence });
     defer tree.deinit(gpa);
 
     if (tree.errors.len != 0) {

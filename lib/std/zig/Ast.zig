@@ -142,6 +142,7 @@ pub const Mode = enum { zig, zon };
 pub const ParseOptions = struct {
     recover: bool = true,
     mode: Mode = .zig,
+    use_old_precedence: bool = false
 };
 
 /// Result should be freed with tree.deinit() when there are
@@ -185,6 +186,7 @@ pub fn parseTokens(
         .scratch = .empty,
         .tok_i = 0,
         .recover = options.recover,
+        .use_old_precedence = options.use_old_precedence,
     };
     defer parser.errors.deinit(gpa);
     defer parser.nodes.deinit(gpa);

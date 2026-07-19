@@ -4,6 +4,7 @@ const mem = std.mem;
 const Allocator = std.mem.Allocator;
 const meta = std.meta;
 const Ast = std.zig.Ast;
+const Parse = @import("../../zig/Parse.zig");
 const Token = std.zig.Token;
 const primitives = std.zig.primitives;
 const Writer = std.Io.Writer;
@@ -534,13 +535,37 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
         .@"orelse",
         => {
             const lhs, const rhs = tree.nodeData(node).node_and_node;
-            try renderExpression(r, lhs, .space);
-            const op_token = tree.nodeMainToken(node);
+
+            const lhs_tag = tree.nodeTag(lhs);
+            const center_tag = tree.nodeTag(node);
+            const rhs_tag = tree.nodeTag(rhs);
+
+            const lhs_prec = Parse.precedenceFromNodeTag(lhs_tag);
+            const rhs_prec = Parse.precedenceFromNodeTag(rhs_tag);
+            const center_prec = Parse.precedenceFromNodeTag(center_tag);
+
+            const left_rel = lhs_prec.cmp(center_prec);
+            const right_rel = rhs_prec.cmp(center_prec);
+
+            const paren_left = left_rel == null or left_rel == .lt or (left_rel == .eq and lhs_prec.group == center_prec.group and lhs_prec.assoc == .none);
+            const paren_right = right_rel == null or right_rel == .lt;
+
+            if (paren_left) try ais.writeByte('(');
+            try renderExpression(r, lhs, .none);
+            if (paren_left) try ais.writeByte(')');
+            try renderOnlySpace(r, .space);
+
             try ais.pushIndent(.binop);
+            const op_token = tree.nodeMainToken(node);
             const rhs_seperate_line = !tree.tokensOnSameLine(op_token, op_token + 1) or
                 tree.tokenTag(op_token + 1) == .multiline_string_literal_line;
             try renderToken(r, op_token, if (rhs_seperate_line) .newline else .space);
-            try renderExpression(r, rhs, space);
+
+            if (paren_right) try ais.writeByte('(');
+            try renderExpression(r, rhs, .none);
+            if (paren_right) try ais.writeByte(')');
+            try renderOnlySpace(r, space);
+
             ais.popIndent();
         },
 
@@ -3083,7 +3108,7 @@ fn renderExtraNewlineToken(r: *Render, token_index: Ast.TokenIndex) Error!void {
 
     // If there is a immediately preceding comment or doc_comment,
     // skip it because required extra newline has already been rendered.
-    if (mem.find(u8, tree.source[prev_token_end..token_start], "//") != null) return;
+     if (mem.find(u8, tree.source[prev_token_end..token_start], "//") != null) return;
     if (tree.isTokenPrecededByTags(token_index, &.{.doc_comment})) return;
 
     // Iterate backwards to the end of the previous token, stopping if a
