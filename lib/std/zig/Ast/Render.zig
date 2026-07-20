@@ -16,8 +16,6 @@ ais: *AutoIndentingStream,
 tree: Ast,
 fixups: Fixups,
 
-most_recent_index: Ast.TokenIndex = undefined,
-
 const indent_delta = 4;
 const asm_indent_delta = 2;
 
@@ -567,14 +565,14 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
             try renderToken(r, op_token, if (rhs_seperate_line) .newline else .space);
 
             if (paren_right) try ais.writeByte('(');
-            try renderExpression(r, rhs, space);
+            try renderExpression(r, rhs, .none);
             if (paren_right) try ais.writeByte(')');
 
             const most_recent = tree.lastToken(rhs);
             const lexeme = tokenSliceForRender(tree, most_recent);
             //std.debug.print("Most recent for op `{}` is `{s}`, space is {}\n", .{center_tag, lexeme, space});
             //std.debug.print("Rhs child type is {}\n", .{tree.nodeTag(rhs)});
-            if (false and space != .none) try renderSpace(r, most_recent, lexeme.len, space);
+            if (space != .none) try renderSpace(r, most_recent, lexeme.len, space);
 
             ais.popIndent();
         },

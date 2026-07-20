@@ -842,25 +842,25 @@ fn Encoder(comptime opts: Options) type {
                 try self.w.writeByte(0b1100_0100);
 
                 try self.w.writeByte(
-                    @as(u8, ~@intFromBool(fields.r)) << 7 |
-                        @as(u8, ~@intFromBool(fields.x)) << 6 |
-                        @as(u8, ~@intFromBool(fields.b)) << 5 |
-                        @as(u8, @backingInt(fields.m)) << 0,
+                    (@as(u8, ~@intFromBool(fields.r)) << 7) |
+                        (@as(u8, ~@intFromBool(fields.x)) << 6) |
+                        (@as(u8, ~@intFromBool(fields.b)) << 5) |
+                        (@as(u8, @backingInt(fields.m)) << 0),
                 );
 
                 try self.w.writeByte(
-                    @as(u8, @intFromBool(fields.w)) << 7 |
-                        @as(u8, ~@as(u4, @intCast(fields.v.enc()))) << 3 |
-                        @as(u8, @intFromBool(fields.l)) << 2 |
-                        @as(u8, @backingInt(fields.p)) << 0,
+                    (@as(u8, @intFromBool(fields.w)) << 7) |
+                        (@as(u8, ~@as(u4, @intCast(fields.v.enc()))) << 3) |
+                        (@as(u8, @intFromBool(fields.l)) << 2) |
+                        (@as(u8, @backingInt(fields.p)) << 0),
                 );
             } else {
                 try self.w.writeByte(0b1100_0101);
                 try self.w.writeByte(
-                    @as(u8, ~@intFromBool(fields.r)) << 7 |
-                        @as(u8, ~@as(u4, @intCast(fields.v.enc()))) << 3 |
-                        @as(u8, @intFromBool(fields.l)) << 2 |
-                        @as(u8, @backingInt(fields.p)) << 0,
+                    (@as(u8, ~@intFromBool(fields.r)) << 7) |
+                        (@as(u8, ~@as(u4, @intCast(fields.v.enc()))) << 3) |
+                        (@as(u8, @intFromBool(fields.l)) << 2) |
+                        (@as(u8, @backingInt(fields.p)) << 0),
                 );
             }
         }

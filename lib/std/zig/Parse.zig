@@ -1591,7 +1591,7 @@ const PrecClass = struct {
         gt = 1,
 
         fn inverted(self: Rel) Rel {
-            return @enumFromInt(-@intFromEnum(self));
+            return @fromBackingInt(@intCast(-@backingInt(self)));
         }
     };
 
@@ -1611,8 +1611,8 @@ const PrecClass = struct {
     }
 
     fn setMinorRelation(prec_array: *PrecedenceArray, minor_a: Group, rel: Rel, minor_b: Group) void {
-        prec_array.*[@intFromEnum(minor_a)][@intFromEnum(minor_b)] = rel;
-        prec_array.*[@intFromEnum(minor_b)][@intFromEnum(minor_a)] = rel.inverted();
+        prec_array.*[@backingInt(minor_a)][@backingInt(minor_b)] = rel;
+        prec_array.*[@backingInt(minor_b)][@backingInt(minor_a)] = rel.inverted();
     }
 
     /// Arithmetic_* > Comparison
@@ -1696,11 +1696,11 @@ const PrecClass = struct {
     };
 
     pub fn cmp(lhs: PrecClass, rhs: PrecClass) ?Rel {
-        return PrecClass.precedence_ordering[@intFromEnum(lhs.group)][@intFromEnum(rhs.group)];
+        return PrecClass.precedence_ordering[@backingInt(lhs.group)][@backingInt(rhs.group)];
     }
 
     pub fn v16_cmp(lhs: PrecClass, rhs: PrecClass) Rel {
-        return PrecClass.v16_precedence_ordering[@intFromEnum(lhs.group)][@intFromEnum(rhs.group)].?;
+        return PrecClass.v16_precedence_ordering[@backingInt(lhs.group)][@backingInt(rhs.group)].?;
     }
 
     fn computeTransativeOrdering(order: *PrecedenceArray) void {
@@ -1791,13 +1791,13 @@ fn parseExprPrecedence(p: *Parse, min_exc_prec: PrecClass, prev_token_const: u32
 
     while (true) {
         const tok_tag = p.tokenTag(p.tok_i);
-        const info = operTable[@intFromEnum(tok_tag)];
+        const info = operTable[@backingInt(tok_tag)];
 
         const prec_relation = if (!p.use_old_precedence) info.prec.cmp(min_exc_prec) else info.prec.v16_cmp(min_exc_prec);
         const rel = prec_relation orelse b: {
             // This issues warnings if the relation is null, which it never is in 0.16.0
             const prev_op_tok_tag = p.tokenTag(prev_operator_token);
-            const prev_op_info = operTable[@intFromEnum(prev_op_tok_tag)];
+            const prev_op_info = operTable[@backingInt(prev_op_tok_tag)];
             const v16_rel = prev_op_info.prec.v16_cmp(info.prec);
             try p.warnMsg(.{
                 .tag = .ambiguous_operator_precedence,

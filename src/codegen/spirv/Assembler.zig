@@ -404,7 +404,7 @@ fn processGenericInstruction(ass: *Assembler) !?AsmValue {
     }
 
     const actual_word_count = section.instructions.items.len - first_word;
-    section.instructions.items[first_word] |= @as(u32, @as(u16, @intCast(actual_word_count))) << 16 | @backingInt(ass.inst.opcode);
+    section.instructions.items[first_word] |= (@as(u32, @as(u16, @intCast(actual_word_count))) << 16) | @backingInt(ass.inst.opcode);
 
     switch (ass.inst.opcode) {
         .OpKill,

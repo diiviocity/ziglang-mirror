@@ -995,7 +995,7 @@ const Parser = struct {
         };
     }
     pub fn parseOrElseExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defOrElseExpr);
+        const def_index = @backingInt(Def.defOrElseExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1026,7 +1026,7 @@ const Parser = struct {
         };
     }
     pub fn parseCatchExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defCatchExpr);
+        const def_index = @backingInt(Def.defCatchExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1057,7 +1057,7 @@ const Parser = struct {
         };
     }
     pub fn parseRecoveryNonmixingOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defRecoveryNonmixingOp);
+        const def_index = @backingInt(Def.defRecoveryNonmixingOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1073,7 +1073,7 @@ const Parser = struct {
         };
     }
     pub fn parseControlOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defControlOp);
+        const def_index = @backingInt(Def.defControlOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1091,7 +1091,7 @@ const Parser = struct {
         };
     }
     pub fn parseBoolExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBoolExpr);
+        const def_index = @backingInt(Def.defBoolExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1117,7 +1117,7 @@ const Parser = struct {
         };
     }
     pub fn parseBoolAndExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBoolAndExpr);
+        const def_index = @backingInt(Def.defBoolAndExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1148,7 +1148,7 @@ const Parser = struct {
         };
     }
     pub fn parseBoolOrExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBoolOrExpr);
+        const def_index = @backingInt(Def.defBoolOrExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1210,7 +1210,7 @@ const Parser = struct {
         };
     }
     pub fn parseCompareOperand(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defCompareOperand);
+        const def_index = @backingInt(Def.defCompareOperand);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1297,7 +1297,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitOp);
+        const def_index = @backingInt(Def.defBitOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1315,7 +1315,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseNonmixingOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseNonmixingOp);
+        const def_index = @backingInt(Def.defBitwiseNonmixingOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1369,7 +1369,7 @@ const Parser = struct {
         };
     }
     pub fn parseMulOrModExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defMulOrModExpr);
+        const def_index = @backingInt(Def.defMulOrModExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1388,7 +1388,7 @@ const Parser = struct {
         };
     }
     pub fn parseModExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defModExpr);
+        const def_index = @backingInt(Def.defModExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1405,7 +1405,7 @@ const Parser = struct {
         };
     }
     pub fn parseMultiplyExpr(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defMultiplyExpr);
+        const def_index = @backingInt(Def.defMultiplyExpr);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -1434,7 +1434,7 @@ const Parser = struct {
         };
     }
     pub fn parseMultiplyNonmixingOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defMultiplyNonmixingOp);
+        const def_index = @backingInt(Def.defMultiplyNonmixingOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2548,7 +2548,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseAndOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseAndOp);
+        const def_index = @backingInt(Def.defBitwiseAndOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2572,7 +2572,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseAndOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseAndOpTok);
+        const def_index = @backingInt(Def.defBitwiseAndOpTok);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2596,7 +2596,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseOrOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseOrOp);
+        const def_index = @backingInt(Def.defBitwiseOrOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2620,7 +2620,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseOrOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseOrOpTok);
+        const def_index = @backingInt(Def.defBitwiseOrOpTok);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2632,7 +2632,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseXorOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseXorOp);
+        const def_index = @backingInt(Def.defBitwiseXorOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2656,7 +2656,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitwiseXorOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitwiseXorOpTok);
+        const def_index = @backingInt(Def.defBitwiseXorOpTok);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2668,7 +2668,7 @@ const Parser = struct {
         };
     }
     pub fn parseCatchOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defCatchOp);
+        const def_index = @backingInt(Def.defCatchOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2692,7 +2692,7 @@ const Parser = struct {
         };
     }
     pub fn parseOrElseOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defOrElseOp);
+        const def_index = @backingInt(Def.defOrElseOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2716,7 +2716,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitShiftOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitShiftOp);
+        const def_index = @backingInt(Def.defBitShiftOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2740,7 +2740,7 @@ const Parser = struct {
         };
     }
     pub fn parseBitShiftOpTok(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defBitShiftOpTok);
+        const def_index = @backingInt(Def.defBitShiftOpTok);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;
@@ -2848,7 +2848,7 @@ const Parser = struct {
         };
     }
     pub fn parseModOp(p: *Parser) Error!bool {
-        const def_index = @intFromEnum(Def.defModOp);
+        const def_index = @backingInt(Def.defModOp);
         if (p.depths[def_index] > max_depth) return error.MaxDepth;
         p.depths[def_index] += 1;
         defer p.depths[def_index] -= 1;

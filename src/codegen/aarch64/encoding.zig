@@ -12384,7 +12384,7 @@ pub const Instruction = packed union {
                     .dup = .{
                         .Rd = d.alias.encode(.{ .V = true }),
                         .Rn = n.alias.encode(.{ .V = true }),
-                        .imm5 = @shlExact(@as(u5, n.format.element.index) << 1 | @as(u5, 0b1), @backingInt(elem_size)),
+                        .imm5 = @shlExact((@as(u5, n.format.element.index) << 1) | @as(u5, 0b1), @backingInt(elem_size)),
                     },
                 } } };
             },
@@ -12400,7 +12400,7 @@ pub const Instruction = packed union {
                                 .Rd = d.alias.encode(.{ .V = true }),
                                 .Rn = n.alias.encode(.{ .V = true }),
                                 .imm4 = .element,
-                                .imm5 = @shlExact(@as(u5, element.index) << 1 | @as(u5, 0b1), @backingInt(elem_size)),
+                                .imm5 = @shlExact((@as(u5, element.index) << 1) | @as(u5, 0b1), @backingInt(elem_size)),
                                 .Q = arrangement.size(),
                             },
                         } } };
@@ -14195,7 +14195,7 @@ pub const Instruction = packed union {
                         .Rd = d.alias.encode(.{ .V = true }),
                         .Rn = n.alias.encode(.{ .V = true }),
                         .imm4 = .{ .element = element.index << @intCast(@backingInt(elem_size)) },
-                        .imm5 = (@as(u5, d.format.element.index) << 1 | @as(u5, 0b1) << 0) << @backingInt(elem_size),
+                        .imm5 = ((@as(u5, d.format.element.index) << 1) | (@as(u5, 0b1) << 0)) << @backingInt(elem_size),
                         .op = .element,
                     },
                 } } };
@@ -14211,7 +14211,7 @@ pub const Instruction = packed union {
                         .Rd = d.alias.encode(.{ .V = true }),
                         .Rn = n.alias.encode(.{}),
                         .imm4 = .{ .general = .general },
-                        .imm5 = (@as(u5, d.format.element.index) << 1 | @as(u5, 0b1) << 0) << @backingInt(elem_size),
+                        .imm5 = ((@as(u5, d.format.element.index) << 1) | (@as(u5, 0b1) << 0)) << @backingInt(elem_size),
                         .op = .general,
                     },
                 } } };
