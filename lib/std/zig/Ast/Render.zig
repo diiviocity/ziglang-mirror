@@ -541,8 +541,8 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
             const rhs_tag = tree.nodeTag(rhs);
 
             const lhs_prec = Parse.precedenceFromNodeTag(lhs_tag);
-            const rhs_prec = Parse.precedenceFromNodeTag(rhs_tag);
             const center_prec = Parse.precedenceFromNodeTag(center_tag);
+            const rhs_prec = Parse.precedenceFromNodeTag(rhs_tag);
 
             const left_rel = lhs_prec.cmp(center_prec);
             const right_rel = rhs_prec.cmp(center_prec);
@@ -550,12 +550,11 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
             const paren_left = left_rel == null or left_rel == .lt or (left_rel == .eq and lhs_prec.group == center_prec.group and lhs_prec.assoc == .none);
             const paren_right = right_rel == null or right_rel == .lt;
 
-            // _ = paren_left;
-            // _ = paren_right;
 
             if (paren_left) try ais.writeByte('(');
             try renderExpression(r, lhs, .none);
             if (paren_left) try ais.writeByte(')');
+            // Multiline string literals will eat the space so we need to skip if we thats next.
             if (tree.tokenTag(tree.lastToken(lhs)) != .multiline_string_literal_line) try renderOnlySpace(r, .space);
 
             try ais.pushIndent(.binop);
@@ -570,8 +569,7 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
 
             const most_recent = tree.lastToken(rhs);
             const lexeme = tokenSliceForRender(tree, most_recent);
-            //std.debug.print("Most recent for op `{}` is `{s}`, space is {}\n", .{center_tag, lexeme, space});
-            //std.debug.print("Rhs child type is {}\n", .{tree.nodeTag(rhs)});
+            // If our space is .none, then the above code functions as normal and putting this here will duplicate comments and such
             if (space != .none) try renderSpace(r, most_recent, lexeme.len, space);
 
             ais.popIndent();
