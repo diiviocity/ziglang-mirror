@@ -80,7 +80,7 @@ pub fn addCase(self: *RunTranslatedCContext, case: *const TestCase) void {
     const translate_c = b.addTranslateC(.{
         .root_source_file = root_source_file,
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
 
     translate_c.step.name = b.fmt("{s} translate-c", .{annotated_case_name});

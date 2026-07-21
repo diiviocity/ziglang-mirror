@@ -113,7 +113,7 @@ pub fn addCase(self: *TranslateCContext, case: *const TestCase) void {
     const translate_c = b.addTranslateC(.{
         .root_source_file = root_source_file,
         .target = target,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
 
     translate_c.step.name = annotated_case_name;

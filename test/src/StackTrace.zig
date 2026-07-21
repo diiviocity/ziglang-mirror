@@ -210,7 +210,7 @@ fn addCaseInstance(
         .name = "test",
         .root_module = b.createModule(.{
             .root_source_file = source_zig,
-            .optimize = .Debug,
+            .optimize = .debug,
             .target = target.*,
             .omit_frame_pointer = omit_frame_pointer,
             .link_libc = link_libc,
@@ -246,5 +246,5 @@ const StackTrace = @This();
 const std = @import("std");
 const builtin = @import("builtin");
 const Step = std.Build.Step;
-const OptimizeMode = std.builtin.OptimizeMode;
+const OptimizeMode = std.builtin.Optimize;
 const mem = std.mem;
