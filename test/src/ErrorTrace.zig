@@ -14,7 +14,7 @@ pub const Case = struct {
     /// optimizations break the error trace. We will test the binary with error tracing disabled,
     /// just to ensure that the expected error is still returned from `main`.
     ///
-    /// LLVM ReleaseSmall builds always have the trace disabled regardless of this field, because it
+    /// LLVM -Osmall builds always have the trace disabled regardless of this field, because it
     /// seems that LLVM is particularly good at optimizing traces away in those.
     disable_trace_optimized: []const DisableConfig = &.{},
 

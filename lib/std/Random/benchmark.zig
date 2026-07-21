@@ -1,5 +1,5 @@
 // cd ..
-// zig run -OReleaseFast --zig-lib-dir .. Random/benchmark.zig
+// zig run -Ofast --zig-lib-dir .. Random/benchmark.zig
 
 const builtin = @import("builtin");
 

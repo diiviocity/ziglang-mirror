@@ -6,7 +6,7 @@ pub fn build(b: *std.Build) !void {
         .target = b.resolveTargetQuery(try .parse(.{
             .arch_os_abi = "x86_64-linux",
         })),
-        .optimize = .ReleaseFast, // non-Debug build for reproducible output
+        .optimize = .ReleaseFast, // non-debug build for reproducible output
         .root_source_file = b.path("main.zig"),
     });
 

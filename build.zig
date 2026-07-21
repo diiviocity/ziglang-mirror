@@ -403,7 +403,7 @@ pub fn build(b: *std.Build) !void {
     if (tracy) |tracy_dir| {
         const tracy_mod = b.createModule(.{
             .target = target,
-            // Always build Tracy in ReleaseFast so that it doesn't make -Odebug compiler builds unusable.
+            // Always build Tracy in -Ofast mode so that it doesn't make -Odebug compiler builds unusable.
             .optimize = .fast,
             .root_source_file = null,
             .link_libc = true,
@@ -995,7 +995,7 @@ fn addStaticLlvmOptionsToModule(mod: *std.Build.Module, options: struct {
     //
     // We need this because otherwise zig_clang_cc1_main.cpp ends up pulling
     // in a dependency on llvm::cfg::Update<llvm::BasicBlock*>::dump() which is
-    // unavailable when LLVM is compiled in Release mode.
+    // unavailable when LLVM is compiled in release modes.
     const zig_cpp_cflags = exe_cflags ++ [_][]const u8{"-DNDEBUG=1"};
     mod.addCSourceFiles(.{
         .files = &zig_cpp_sources,

@@ -1,5 +1,5 @@
 // cd ..
-// zig run -OReleaseFast --zig-lib-dir .. benchmark.zig
+// zig run -Ofast --zig-lib-dir .. benchmark.zig
 const builtin = @import("builtin");
 
 const std = @import("std");

@@ -25,7 +25,7 @@ const TestCase = struct {
         no_builtin: ?bool = null,
         omit_frame_pointer: ?bool = null,
         // For most cases, we want to test the LLVM IR that we output; we don't want to be in the
-        // business of testing LLVM's optimization passes. `Debug` gets us the closest to that as it
+        // business of testing LLVM's optimization passes. -Odebug gets us the closest to that as it
         // disables the vast majority of passes in LLVM.
         optimize: std.builtin.OptimizeMode = .Debug,
         pic: ?bool = null,

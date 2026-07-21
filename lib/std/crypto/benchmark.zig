@@ -1,5 +1,5 @@
 // cd ..
-// zig run -OReleaseFast --zig-lib-dir .. crypto/benchmark.zig
+// zig run -Ofast --zig-lib-dir .. crypto/benchmark.zig
 
 const builtin = @import("builtin");
 
