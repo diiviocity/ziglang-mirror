@@ -22652,6 +22652,8 @@ fn checkPtrType(
 fn checkLogicalPtrOperation(sema: *Sema, block: *Block, src: LazySrcLoc, ty: Type) !void {
     const pt = sema.pt;
     const zcu = pt.zcu;
+
+    if (block.isComptime() or block.is_typeof) return;
     if (zcu.intern_pool.indexToKey(ty.toIntern()) == .ptr_type) {
         const target = zcu.getTarget();
         const as = ty.ptrAddressSpace(zcu);
@@ -25646,7 +25648,7 @@ pub fn explainWhyTypeIsNotExtern(
 
         .spirv => {
             assert(ty.isSpirvRuntimeArray(zcu));
-            try sema.errNote(src_loc, msg, "SPIR-V runtime arrays must be the last field of an extern struct", .{});
+            try sema.errNote(src_loc, msg, "SPIR-V runtime arrays must be the last field of an extern struct or have the 'runtime_descriptor_array' feature enabled", .{});
         },
 
         .pointer => if (ty.isSlice(zcu)) {
@@ -27286,6 +27288,7 @@ fn elemPtrOneLayerOnly(
                 return block.addTyOp(.ptr_cast, result_ty, indexable);
             }
 
+            try sema.checkLogicalPtrOperation(block, src, indexable_ty);
             return block.addPtrElemPtr(indexable, elem_index, result_ty);
         },
         .one => {
@@ -27353,6 +27356,7 @@ fn elemVal(
                         .partially_comptime, .fully_comptime => unreachable, // caught by `validateRuntimeElemAccess`
                     }
 
+                    try sema.checkLogicalPtrOperation(block, src, indexable_ty);
                     return block.addBinOp(.ptr_elem_val, indexable, elem_index);
                 },
                 .one => {
@@ -27753,6 +27757,7 @@ fn elemValSlice(
         const cmp_op: Air.Inst.Tag = if (slice_sent) .cmp_lte else .cmp_lt;
         try sema.addSafetyCheckIndexOob(block, src, elem_index, len_inst, cmp_op);
     }
+    try sema.checkLogicalPtrOperation(block, src, slice_ty);
     return block.addBinOp(.slice_elem_val, slice, elem_index);
 }
 
@@ -27820,6 +27825,7 @@ fn elemPtrSlice(
         const slice_ptr = try block.addTyOp(.slice_ptr, slice_ty.slicePtrFieldType(zcu), slice);
         return block.addTyOp(.ptr_cast, elem_ptr_ty, slice_ptr);
     }
+    try sema.checkLogicalPtrOperation(block, src, slice_ty);
     return block.addSliceElemPtr(slice, elem_index, elem_ptr_ty);
 }
 

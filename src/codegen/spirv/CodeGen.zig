@@ -963,6 +963,19 @@ pub fn genNav(cg: *CodeGen, do_codegen: bool) Error!void {
                                 try cg.decorate(result_id, .non_writable);
                             }
                         },
+                        .uniform_constant => {
+                            if (ip.indexToKey(ty.toIntern()) == .struct_type) {
+                                const struct_type = ip.loadStructType(ty.toIntern());
+                                var it = struct_type.iterateRuntimeOrder(ip);
+                                while (it.next()) |field_index| {
+                                    const field_ty: Type = .fromInterned(struct_type.field_types.get(ip)[field_index]);
+                                    if (field_ty.isSpirvRuntimeArray(zcu)) {
+                                        try cg.decorate(ty_id, .block);
+                                        break;
+                                    }
+                                }
+                            }
+                        },
                         else => {},
                     }
 

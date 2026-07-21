@@ -22,6 +22,34 @@ export fn ptrIntArithmetic() void {
     _ = ptr0 - 10;
 }
 
+const slice: []const u8 = "abc";
+
+export fn sliceElemVal() void {
+    var i: u32 = 0;
+    _ = &i;
+    _ = slice[i];
+}
+
+export fn sliceElemPtr() void {
+    var i: u32 = 0;
+    _ = &i;
+    _ = &slice[i];
+}
+
+export fn manyElemVal() void {
+    var ptr: [*]const u8 = "abc";
+    var i: u32 = 0;
+    _ = .{ &ptr, &i };
+    _ = ptr[i];
+}
+
+export fn manyElemPtr() void {
+    var ptr: [*]const u8 = "abc";
+    var i: u32 = 0;
+    _ = .{ &ptr, &i };
+    _ = &ptr[i];
+}
+
 // error
 // target=spirv64-vulkan
 //
@@ -33,3 +61,11 @@ export fn ptrIntArithmetic() void {
 // :16:17: note: cannot perform arithmetic on pointers with address space 'generic' on target spirv-vulkan
 // :22:14: error: illegal operation on logical pointer of type '[*]u8'
 // :22:14: note: cannot perform arithmetic on pointers with address space 'generic' on target spirv-vulkan
+// :30:14: error: illegal operation on logical pointer of type '[]const u8'
+// :30:14: note: cannot perform arithmetic on pointers with address space 'generic' on target spirv-vulkan
+// :36:15: error: illegal operation on logical pointer of type '[]const u8'
+// :36:15: note: cannot perform arithmetic on pointers with address space 'generic' on target spirv-vulkan
+// :43:12: error: illegal operation on logical pointer of type '[*]const u8'
+// :43:12: note: cannot perform arithmetic on pointers with address space 'generic' on target spirv-vulkan
+// :50:13: error: illegal operation on logical pointer of type '[*]const u8'
+// :50:13: note: cannot perform arithmetic on pointers with address space 'generic' on target spirv-vulkan
