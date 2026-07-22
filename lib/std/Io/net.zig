@@ -1415,6 +1415,8 @@ pub const Stream = struct {
     pub const Writer = struct {
         io: Io,
         interface: Io.Writer,
+        /// Will be sent on next drain, then set back to `null`.
+        control: ?[]const u8 = null,
         stream: Stream,
         err: ?Error = null,
         write_file_err: ?WriteFileError = null,
@@ -1478,10 +1480,11 @@ pub const Stream = struct {
             const io = w.io;
             const buffered = io_w.buffered();
             const handle = w.stream.socket.handle;
-            const n = io.vtable.netWrite(io.userdata, handle, buffered, data, splat) catch |err| {
+            const n = io.vtable.netWrite(io.userdata, handle, buffered, data, splat, w.control orelse &.{}) catch |err| {
                 w.err = err;
                 return error.WriteFailed;
             };
+            w.control = null;
             return io_w.consume(n);
         }
 

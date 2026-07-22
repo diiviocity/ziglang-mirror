@@ -5165,6 +5165,7 @@ fn netWriteUnavailable(
     header: []const u8,
     data: []const []const u8,
     splat: usize,
+    control: []const u8,
 ) net.Stream.Writer.Error!usize {
     const ev: *Evented = @ptrCast(@alignCast(userdata));
     _ = ev;
@@ -5172,6 +5173,7 @@ fn netWriteUnavailable(
     _ = header;
     _ = data;
     _ = splat;
+    _ = control;
     return error.NetworkDown;
 }
 
