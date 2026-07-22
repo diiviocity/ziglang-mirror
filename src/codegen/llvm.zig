@@ -2922,7 +2922,10 @@ pub const Object = struct {
                 // @foo = external global i8
                 return .i8;
             },
-            .bool_type => .i1,
+            .bool_type => switch (repr) {
+                .by_value => .i1,
+                .in_memory => .i8,
+            },
             .anyerror_type => try o.errorIntType(repr),
             .void_type => unreachable, // no runtime bits
             .type_type => unreachable, // no runtime bits
@@ -3395,8 +3398,14 @@ pub const Object = struct {
                 .null => unreachable, // non-runtime value
                 .@"unreachable" => unreachable, // non-runtime value
 
-                .false => .false,
-                .true => .true,
+                .false => switch (repr) {
+                    .by_value => .false,
+                    .in_memory => try o.builder.intConst(.i8, 0),
+                },
+                .true => switch (repr) {
+                    .by_value => .true,
+                    .in_memory => try o.builder.intConst(.i8, 1),
+                },
             },
             .enum_literal => unreachable, // non-runtime value
             .@"extern" => unreachable, // non-runtime value
