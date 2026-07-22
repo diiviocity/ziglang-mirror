@@ -726,12 +726,14 @@ comptime {
         // function for the GD and LD models. This function is unlikely to actually be used, since
         // the linker should be able to relax every TLS access to the LE model and therefore
         // eliminate all calls to this function, but that isn't guaranteed.
-        _ = struct {
+        const Fns = struct {
             const TlsIndex = switch (native_arch) {
                 .x86_64 => extern struct { module: u64, offset: u64 }, // Even for x32...
                 else => extern struct { module: usize, offset: usize }, // ...but not MIPS N32!
             };
-            export fn __tls_get_addr(ti: *const TlsIndex) *anyopaque {
+            pub fn __tls_get_addr(ti: *const TlsIndex) callconv(.c) *anyopaque {
+                comptime assert(native_arch != .s390x);
+
                 assert(ti.module == 1); // The executable's module ID is always 1
                 const tp = getThreadPointer();
                 const block: [*]u8 = switch (current_variant) {
@@ -743,6 +745,21 @@ comptime {
                 };
                 return block[@intCast(ti.offset)..];
             }
+            pub fn __tls_get_offset(go: usize) callconv(.c) usize {
+                comptime assert(native_arch == .s390x);
+
+                const got = asm ("lgr %[got], %%r12"
+                    : [got] "=r" (-> usize),
+                );
+                const ti: *const TlsIndex = @ptrFromInt(got +% go);
+                assert(ti.module == 1); // The executable's module ID is always 1
+                return ti.offset -% area_desc.block.size;
+            }
         };
+
+        if (native_arch == .s390x)
+            @export(&Fns.__tls_get_offset, .{ .name = "__tls_get_offset" })
+        else
+            @export(&Fns.__tls_get_addr, .{ .name = "__tls_get_addr" });
     }
 }
