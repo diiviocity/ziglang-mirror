@@ -382,6 +382,7 @@ pub const Operation = union(enum) {
     pub const NetRead = struct {
         socket_handle: net.Socket.Handle,
         data: [][]u8,
+        control: []u8 = &.{},
 
         pub const Error = error{
             SystemResources,
@@ -393,7 +394,8 @@ pub const Operation = union(enum) {
             NetworkDown,
         } || Io.UnexpectedError;
 
-        pub const Result = Error!usize;
+        /// # of `data` bytes, then # of `control` bytes.
+        pub const Result = Error!struct { usize, usize };
     };
 
     pub const Result = Result: {

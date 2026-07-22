@@ -1310,9 +1310,22 @@ pub const Stream = struct {
     /// This is a low-level API that calls the `Io` interface function directly.
     /// For a higher level API, see `reader`.
     pub fn read(s: *const Stream, io: Io, data: [][]u8) Reader.Error!usize {
-        return (try io.operate(.{ .net_read = .{
+        const rc, _ = try (try io.operate(.{ .net_read = .{
             .socket_handle = s.socket.handle,
             .data = data,
+        } })).net_read;
+        return rc;
+    }
+
+    /// Read with control data.
+    ///
+    /// This is a low-level API that calls the `Io` interface function directly.
+    /// For a higher level API, see `reader`.
+    pub fn readWithControl(s: *const Stream, io: Io, data: [][]u8, control: []u8) Reader.Error!struct { usize, usize } {
+        return try (try io.operate(.{ .net_read = .{
+            .socket_handle = s.socket.handle,
+            .data = data,
+            .control = control,
         } })).net_read;
     }
 
@@ -1327,12 +1340,19 @@ pub const Stream = struct {
     pub const Reader = struct {
         io: Io,
         interface: Io.Reader,
+        control_buffer: []u8,
+        control_len: usize,
         stream: Stream,
         err: ?Error,
 
         pub const Error = Io.Operation.NetRead.Error || Io.Cancelable;
 
         pub fn init(stream: Stream, io: Io, buffer: []u8) Reader {
+            return initWithControl(stream, io, buffer, &.{});
+        }
+
+        /// Same as `init`, but also provides a buffer for storing control data.
+        pub fn initWithControl(stream: Stream, io: Io, buffer: []u8, control_buffer: []u8) Reader {
             return .{
                 .io = io,
                 .interface = .{
@@ -1344,6 +1364,8 @@ pub const Stream = struct {
                     .seek = 0,
                     .end = 0,
                 },
+                .control_buffer = control_buffer,
+                .control_len = 0,
                 .stream = stream,
                 .err = null,
             };
@@ -1364,10 +1386,11 @@ pub const Stream = struct {
             const dest_n, const data_size = try io_r.writableVector(&iovecs_buffer, data);
             const dest = iovecs_buffer[0..dest_n];
             assert(dest[0].len > 0);
-            const n = r.stream.read(io, dest) catch |err| {
+            const n, const n_control = r.stream.readWithControl(io, dest, r.control_buffer[r.control_len..]) catch |err| {
                 r.err = err;
                 return error.ReadFailed;
             };
+            r.control_len += n_control;
             if (n == 0) {
                 return error.EndOfStream;
             }
@@ -1376,6 +1399,16 @@ pub const Stream = struct {
                 return data_size;
             }
             return n;
+        }
+
+        /// Get buffered control data.
+        pub fn controlSlice(r: *const Reader) []u8 {
+            return r.control_buffer[0..r.control_len];
+        }
+
+        /// Clear buffered control data.
+        pub fn clearControl(r: *Reader) void {
+            r.control_len = 0;
         }
     };
 
@@ -1477,6 +1510,11 @@ pub const Stream = struct {
 
     pub fn reader(stream: Stream, io: Io, buffer: []u8) Reader {
         return .init(stream, io, buffer);
+    }
+
+    /// Same as `reader`, but also provides a buffer for storing control data.
+    pub fn readerWithControl(stream: Stream, io: Io, buffer: []u8, control_buffer: []u8) Reader {
+        return .initWithControl(stream, io, buffer, control_buffer);
     }
 
     pub fn writer(stream: Stream, io: Io, buffer: []u8) Writer {
