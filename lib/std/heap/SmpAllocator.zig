@@ -61,8 +61,8 @@ const Thread = struct {
 
     /// Protects the state in this struct (per-thread state).
     ///
-    /// Threads lock this before accessing their own state in order
-    /// to support freelist reclamation.
+    /// The free list still has to be accessed atomically at all times since
+    /// it's legal to push to it from any thread without holding this lock.
     mutex: std.atomic.Mutex = .unlocked,
 
     /// For each size class, tracks the next address to be returned from
@@ -134,12 +134,22 @@ fn alloc(context: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u
         const t = Thread.tryLock(search_count == 0) orelse continue;
         defer t.unlock();
 
-        const top_free_ptr = t.frees[class];
-        if (top_free_ptr != 0) {
-            @branchHint(.likely);
+        var top_free_ptr = @atomicLoad(usize, &t.frees[class], .monotonic);
+        while (top_free_ptr != 0) {
             const node: *usize = @ptrFromInt(top_free_ptr);
-            t.frees[class] = node.*;
-            return @ptrFromInt(top_free_ptr);
+            if (@cmpxchgWeak(
+                usize,
+                &t.frees[class],
+                top_free_ptr,
+                node.*,
+                .acquire,
+                .monotonic,
+            )) |new_free_ptr| {
+                top_free_ptr = new_free_ptr;
+            } else {
+                @branchHint(.likely);
+                return @ptrFromInt(top_free_ptr);
+            }
         }
 
         const next_addr = t.next_addrs[class];
@@ -162,10 +172,26 @@ fn alloc(context: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u
         };
         defer t.unlock();
 
-        while (t.next_addrs[class] % slab_len != 0) : (t.next_addrs[class] += slot_size) {
-            const node: *usize = @ptrFromInt(t.next_addrs[class]);
-            node.* = t.frees[class];
-            t.frees[class] = @intFromPtr(node);
+        const bottom_addr = t.next_addrs[class];
+        if (bottom_addr % slab_len != 0) {
+            var top_free_ptr = bottom_addr;
+            while ((top_free_ptr + slot_size) % slab_len != 0) {
+                const node: *usize = @ptrFromInt(top_free_ptr + slot_size);
+                node.* = top_free_ptr;
+                top_free_ptr = @intFromPtr(node);
+            }
+            const bottom_node: *usize = @ptrFromInt(bottom_addr);
+            bottom_node.* = @atomicLoad(usize, &t.frees[class], .monotonic);
+            while (@cmpxchgWeak(
+                usize,
+                &t.frees[class],
+                bottom_node.*,
+                @intFromPtr(bottom_node),
+                .release,
+                .monotonic,
+            )) |old_free_ptr| {
+                bottom_node.* = old_free_ptr;
+            }
         }
 
         t.next_addrs[class] = @intFromPtr(slab) + slot_size;
@@ -208,11 +234,23 @@ fn free(context: *anyopaque, memory: []u8, alignment: Alignment, ra: usize) void
 
     const node: *usize = @ptrCast(@alignCast(memory.ptr));
 
-    const t = Thread.tryLock(true) orelse return;
-    defer t.unlock();
+    // This does not suffer from ABA-problems since we only ever pop from the
+    // free list while holding the lock of a per-thread state. This means that
+    // 'pop' operations can never interleave in an unfortunate way since they
+    // can only be performed sequentially by one thread at a time!
 
-    node.* = t.frees[class];
-    t.frees[class] = @intFromPtr(node);
+    const t: *Thread = &global.threads[thread_index];
+    node.* = @atomicLoad(usize, &t.frees[class], .monotonic);
+    while (@cmpxchgWeak(
+        usize,
+        &t.frees[class],
+        node.*,
+        @intFromPtr(node),
+        .release,
+        .monotonic,
+    )) |old_free_ptr| {
+        node.* = old_free_ptr;
+    }
 }
 
 fn sizeClassIndex(len: usize, alignment: Alignment) usize {
