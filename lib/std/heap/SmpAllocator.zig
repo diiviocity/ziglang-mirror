@@ -71,9 +71,9 @@ const Thread = struct {
     /// For each size class, points to the freed pointer.
     frees: [size_class_count]usize = @splat(0),
 
-    fn lock() *Thread {
+    fn tryLock(prefer_local: bool) ?*Thread {
         var index = thread_index;
-        {
+        if (prefer_local) {
             const t = &global.threads[index];
             if (t.mutex.tryLock()) {
                 @branchHint(.likely);
@@ -82,13 +82,16 @@ const Thread = struct {
         }
         const cpu_count = getCpuCount();
         assert(cpu_count != 0);
-        while (true) {
+        for (0..cpu_count) |_| {
             index = (index + 1) % cpu_count;
             const t = &global.threads[index];
             if (t.mutex.tryLock()) {
                 thread_index = index;
                 return t;
             }
+        } else {
+            @branchHint(.unlikely);
+            return null;
         }
     }
 
@@ -126,50 +129,47 @@ fn alloc(context: *anyopaque, len: usize, alignment: Alignment, ra: usize) ?[*]u
 
     const slot_size = slotSize(class);
     assert(slab_len % slot_size == 0);
-    var search_count: u8 = 0;
 
-    var t = Thread.lock();
+    for (0..1 + max_alloc_search) |search_count| {
+        const t = Thread.tryLock(search_count == 0) orelse continue;
+        defer t.unlock();
 
-    outer: while (true) {
         const top_free_ptr = t.frees[class];
         if (top_free_ptr != 0) {
             @branchHint(.likely);
-            defer t.unlock();
             const node: *usize = @ptrFromInt(top_free_ptr);
             t.frees[class] = node.*;
             return @ptrFromInt(top_free_ptr);
         }
 
         const next_addr = t.next_addrs[class];
-        if ((next_addr % slab_len) != 0) {
+        if (next_addr % slab_len != 0) {
             @branchHint(.likely);
-            defer t.unlock();
             t.next_addrs[class] = next_addr + slot_size;
             return @ptrFromInt(next_addr);
         }
+    } else {
+        @branchHint(.unlikely);
 
-        if (search_count >= max_alloc_search) {
-            @branchHint(.likely);
-            defer t.unlock();
-            // slab alignment here ensures the % slab len earlier catches the end of slots.
-            const slab = PageAllocator.map(slab_len, .fromByteUnits(slab_len)) orelse return null;
-            t.next_addrs[class] = @intFromPtr(slab) + slot_size;
-            return slab;
+        // slab alignment here ensures the % slab len earlier catches the end of slots.
+        const slab = PageAllocator.map(slab_len, .fromByteUnits(slab_len)) orelse {
+            return PageAllocator.map(len, alignment);
+        };
+
+        const t = Thread.tryLock(true) orelse {
+            return PageAllocator.realloc(slab[0..slab_len], .fromByteUnits(slab_len), len, true) orelse
+                slab;
+        };
+        defer t.unlock();
+
+        while (t.next_addrs[class] % slab_len != 0) : (t.next_addrs[class] += slot_size) {
+            const node: *usize = @ptrFromInt(t.next_addrs[class]);
+            node.* = t.frees[class];
+            t.frees[class] = @intFromPtr(node);
         }
 
-        t.unlock();
-        const cpu_count = getCpuCount();
-        assert(cpu_count != 0);
-        var index = thread_index;
-        while (true) {
-            index = (index + 1) % cpu_count;
-            t = &global.threads[index];
-            if (t.mutex.tryLock()) {
-                thread_index = index;
-                search_count += 1;
-                continue :outer;
-            }
-        }
+        t.next_addrs[class] = @intFromPtr(slab) + slot_size;
+        return slab;
     }
 }
 
@@ -208,7 +208,7 @@ fn free(context: *anyopaque, memory: []u8, alignment: Alignment, ra: usize) void
 
     const node: *usize = @ptrCast(@alignCast(memory.ptr));
 
-    const t = Thread.lock();
+    const t = Thread.tryLock(true) orelse return;
     defer t.unlock();
 
     node.* = t.frees[class];
