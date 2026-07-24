@@ -246,6 +246,73 @@ pub const ACCMODE = switch (native_os) {
     },
 };
 
+pub const cmsg = struct {
+    pub const alignment = switch (native_os) {
+        .driverkit,
+        .ios,
+        .maccatalyst,
+        .macos,
+        .tvos,
+        .visionos,
+        .watchos,
+        => 4,
+        else => @sizeOf(usize),
+    };
+
+    const cmsghdr_aligned_len = mem.alignForward(usize, @sizeOf(cmsghdr), alignment);
+
+    /// Also known as `CMSG_SPACE`.
+    pub fn calculateBufferLen(len: usize) usize {
+        return cmsghdr_aligned_len + mem.alignForward(usize, len, alignment);
+    }
+
+    /// Also known as `CMSG_LEN`.
+    pub fn calculateCmsghdrLen(len: usize) usize {
+        return cmsghdr_aligned_len + len;
+    }
+
+    pub const Iterator = struct {
+        control: []align(@alignOf(cmsghdr)) const u8,
+        i: usize = 0,
+
+        pub fn next(iter: *Iterator) ?struct { *const cmsghdr, []const u8 } {
+            if (iter.i >= iter.control.len) return null;
+            const remaining = iter.control[iter.i..];
+            if (remaining.len < cmsghdr_aligned_len) return null;
+
+            const header: *const cmsghdr = @ptrCast(@alignCast(remaining.ptr));
+            const message_len: usize = @intCast(header.len);
+            if (message_len > remaining.len) return null;
+
+            iter.i += mem.alignForward(usize, message_len, alignment);
+
+            return .{ header, remaining[0..message_len][cmsghdr_aligned_len..] };
+        }
+    };
+
+    /// Returns a slice of size `data_len` which should be populated with data.
+    ///
+    /// Meant to be used with a fixed or an allocating writer.
+    /// Assumes that the backing buffer has an alignment of `@alignOf(cmsghdr)`.
+    pub fn write(
+        w: *Io.Writer,
+        level: @FieldType(cmsghdr, "level"),
+        @"type": @FieldType(cmsghdr, "type"),
+        data_len: usize,
+    ) Io.Writer.Error![]u8 {
+        const slice = try w.writableSlice(calculateBufferLen(data_len));
+
+        const header_ptr: *cmsghdr = @ptrCast(@alignCast(slice.ptr));
+        header_ptr.* = .{
+            .len = @intCast(calculateCmsghdrLen(data_len)),
+            .level = level,
+            .type = @"type",
+        };
+
+        return slice[cmsghdr_aligned_len..][0..data_len];
+    }
+};
+
 pub const TCSA = enum(c_uint) {
     NOW,
     DRAIN,

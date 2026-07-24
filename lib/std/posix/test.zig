@@ -522,3 +522,42 @@ test "rename smoke test" {
         try expectError(error.FileNotFound, Io.Dir.cwd().openDir(io, file_path, .{}));
     }
 }
+
+test "cmsg smoke test" {
+    if (native_os == .windows or native_os == .wasi) return error.SkipZigTest;
+
+    const fd_t_len = @sizeOf(posix.fd_t);
+
+    const cmsg_space = comptime posix.cmsg.calculateBufferLen(fd_t_len);
+    var cmsg_buf: [cmsg_space]u8 align(@alignOf(posix.cmsghdr)) = @splat(0);
+
+    {
+        var writer: Io.Writer = .fixed(&cmsg_buf);
+        const data = mem.bytesAsSlice(posix.fd_t, posix.cmsg.write(
+            &writer,
+            posix.SOL.SOCKET,
+            posix.SCM.RIGHTS,
+            fd_t_len,
+        ) catch unreachable);
+        data[0] = 1234;
+    }
+
+    {
+        var iter: posix.cmsg.Iterator = .{ .control = @alignCast(&cmsg_buf) };
+
+        const item = iter.next();
+        try testing.expect(item != null);
+
+        const hdr, const data = item.?;
+
+        try testing.expectEqual(comptime posix.cmsg.calculateCmsghdrLen(fd_t_len), hdr.len);
+        try testing.expectEqual(std.posix.SOL.SOCKET, hdr.level);
+        try testing.expectEqual(std.posix.SCM.RIGHTS, hdr.type);
+
+        try testing.expectEqual(fd_t_len, data.len);
+        const fd: *const [1]posix.fd_t = @ptrCast(@alignCast(data.ptr));
+        try testing.expectEqual(1234, fd[0]);
+
+        try testing.expectEqual(null, iter.next());
+    }
+}
