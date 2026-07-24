@@ -1864,6 +1864,7 @@ const B = error{Two};
       {#header_close#}
       {#header_open|Precedence#}
       {#header_open|Partial Operator Precedence#}
+      <p>
       Zig features partial operator precedence: not every operator has a defined precedence with other operators. Mixing operators with ambiguous precedences is prohibited and parentheses are mandatory. Consequently valid code is auto-descriptive. 
       </p>
       <p>
@@ -1897,7 +1898,7 @@ const B = error{Two};
 
       <p>
       Below is the flowchart of precedences. Non-Chaining categories are labeled and have rounded and dashed edges. As depicted by the wider box, any arithmetic binds tighter than comparisons operations and all bind lower than prefixes.
-      <p>
+      </p>
 
       <pre><code>
                      ┏━━━━━━━━━━━━━━━━━━━┓                  
@@ -1909,19 +1910,19 @@ const B = error{Two};
           ┌─────────────┬──────┴───────┬───────┬──┬──┬─┐         
           │             ▼              ▼       │  │  │ │         
    ┏━━━━━━▼━━━━━┓╭Non╌Chaining╮ ╭Non╌Chaining╮┏▼┓┏▼┓┏▼┓│         
-   ┃* *% *| / ||┃╎      %     ╎ ╎ << <<|  >> ╎┃&┃┃^┃┃|┃│         
+   ┃* *% *| / ||┃╎      %     ╎ ╎ &lt;&lt; &lt;&lt;|  >> ╎┃&┃┃^┃┃|┃│         
    ┗━━━━━━┯━━━━━┛╰╌╌╌╌╌╌┬╌╌╌╌╌╯ ╰╌╌╌╌╌╌┬╌╌╌╌╌╯┗┯┛┗┯┛┗┯┛│         
        ┏━━▼━━━━━━━━━━━━━▼━┓       ┌────┴───────┴──┴──┘ │         
        ┃+ - +% -% +| -| ++┃       │                    │         
        ┗━━━━━━━━━━━┯━━━━━━┛       │                    │         
                   ╭▼╌Non-Chaining╌▼╮                   │         
-                  ╎== !=  > <= >= >╎                   │         
+                  ╎== !=  &lt; &lt;= >= >╎                   │         
                   ╰╌╌╌┬╌╌╌╌┬╌╌╌╌╌╌╌╯      ┌──────┬─────┘                
                     ┏━▼━┓┏━▼━┓        ┏━━━▼━━┓┏━━▼━━┓                  
                     ┃and┃┃or ┃        ┃orelse┃┃catch┃                  
                     ┗━┯━┛┗━┯━┛        ┗━━━┯━━┛┗━━┯━━┛                  
    ╭╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌▼╌╌╌╌▼╌Non╌Chaining╌▼╌╌╌╌╌╌▼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮ 
-   ╎= *= *%= *|= /= %= += +%= +|= -= -%= -|= <<= <<|= >>= &= ^= |=╎ 
+   ╎= *= *%= *|= /= %= += +%= +|= -= -%= -|= &lt;&lt;= &lt;&lt;|= >>= &= ^= |=╎ 
    ╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯ 
                                                               
       </code></pre>
