@@ -562,9 +562,8 @@ fn renderExpression(r: *Render, node: Ast.Node.Index, space: Space) Error!void {
                 try ais.writeByte(')');
                 const right_most_token = tree.lastToken(rhs);
                 const lexeme = tokenSliceForRender(tree, right_most_token);
-                // If our space is .none, then the above code functions as normal and putting this here will duplicate comments and such
+                // If our space was already .none, then the line below will be redundent as above handles it.
                 if (space != .none) try renderSpace(r, right_most_token, lexeme.len, space);
-                // try renderOnlySpace(r, space);
             } else {
                 try renderExpression(r, rhs, space);
             }
