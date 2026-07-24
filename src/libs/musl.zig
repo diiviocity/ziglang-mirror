@@ -534,7 +534,6 @@ const src_files = [_][]const u8{
     "musl/src/ctype/iswblank.c",
     "musl/src/ctype/iswcntrl.c",
     "musl/src/ctype/iswctype.c",
-    "musl/src/ctype/iswdigit.c",
     "musl/src/ctype/iswgraph.c",
     "musl/src/ctype/iswlower.c",
     "musl/src/ctype/iswprint.c",
