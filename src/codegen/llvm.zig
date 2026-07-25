@@ -653,7 +653,7 @@ pub const Object = struct {
                     }),
                     debug_enums_fwd_ref,
                     debug_globals_fwd_ref,
-                    .{ .optimized = comp.root_mod.optimize_mode != .Debug },
+                    .{ .optimized = comp.root_mod.optimize_mode != .debug },
                 );
 
                 try builder.addNamedMetadata(try builder.string("llvm.dbg.cu"), &.{debug_compile_unit});
@@ -1028,7 +1028,7 @@ pub const Object = struct {
 
         const optimize_mode = comp.root_mod.optimize_mode;
 
-        const opt_level: bindings.CodeGenOptLevel = if (optimize_mode == .Debug)
+        const opt_level: bindings.CodeGenOptLevel = if (optimize_mode == .debug)
             .None
         else
             .Aggressive;
@@ -1299,7 +1299,7 @@ pub const Object = struct {
                         .NoReturn = fn_info.return_type == .noreturn_type,
                     },
                     .sp_flags = .{
-                        .Optimized = owner_mod.optimize_mode != .Debug,
+                        .Optimized = owner_mod.optimize_mode != .debug,
                         .Definition = true,
                         .LocalToUnit = is_internal_linkage,
                     },
@@ -1661,7 +1661,7 @@ pub const Object = struct {
                     const alias = try o.builder.addAlias(
                         exp_name,
                         llvm_global_ty,
-                        .default,
+                        global_index.ptrConst(&o.builder).addr_space,
                         global_index.toConst(),
                     );
                     break :global alias.ptrConst(&o.builder).global;
@@ -1673,6 +1673,10 @@ pub const Object = struct {
                         // We can just repurpose the existing alias.
                         alias.setAliasee(global_index.toConst(), &o.builder);
                         alias.ptrConst(&o.builder).global.ptr(&o.builder).type = global_index.typeOf(&o.builder);
+                        // If the type the alias is pointing to can change, then
+                        // it makes sense that we should update the address
+                        // space too.
+                        alias.ptrConst(&o.builder).global.ptr(&o.builder).addr_space = global_index.ptrConst(&o.builder).addr_space;
                         break :global existing_global;
                     },
                     .variable, .function => {
@@ -1687,7 +1691,7 @@ pub const Object = struct {
                         const alias = try o.builder.addAlias(
                             exp_name,
                             llvm_global_ty,
-                            .default,
+                            global_index.ptrConst(&o.builder).addr_space,
                             global_index.toConst(),
                         );
                         break :global alias.ptrConst(&o.builder).global;
@@ -2798,7 +2802,7 @@ pub const Object = struct {
                 &o.builder,
             );
         }
-        if (owner_mod.optimize_mode == .ReleaseSmall) {
+        if (owner_mod.optimize_mode == .small) {
             try attributes.addFnAttr(.minsize, &o.builder);
             try attributes.addFnAttr(.optsize, &o.builder);
         }

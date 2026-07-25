@@ -5370,7 +5370,9 @@ fn loadDll(coff: *Coff, path: std.Build.Cache.Path, fr: *Io.File.Reader) LoadInp
 }
 
 pub fn prelink(coff: *Coff, prog_node: std.Progress.Node) link.Error!void {
-    _ = prog_node;
+    const sub_prog_node = prog_node.start("COFF Prelink", 0);
+    defer sub_prog_node.end();
+
     const base = coff.base;
     const comp = base.comp;
 
@@ -5598,11 +5600,11 @@ fn updateFuncInner(
                 const ni = try coff.mf.addLastChildNode(gpa, sec_si.node(coff), .{
                     .alignment = switch (nav.resolved.?.@"align") {
                         .none => switch (mod.optimize_mode) {
-                            .Debug,
-                            .ReleaseSafe,
-                            .ReleaseFast,
+                            .debug,
+                            .safe,
+                            .fast,
                             => target_util.defaultFunctionAlignment(target),
-                            .ReleaseSmall => target_util.minFunctionAlignment(target),
+                            .small => target_util.minFunctionAlignment(target),
                         },
                         else => |a| a.maxStrict(target_util.minFunctionAlignment(target)),
                     }.toStdMem(),
@@ -5886,7 +5888,9 @@ pub fn flush(
     prog_node: std.Progress.Node,
 ) link.Error!void {
     _ = arena;
-    _ = prog_node;
+    const sub_prog_node = prog_node.start("COFF Flush", 0);
+    defer sub_prog_node.end();
+
     const comp = coff.base.comp;
 
     // TODO: When https://github.com/ziglang/zig/issues/23617 is in,
@@ -6649,11 +6653,11 @@ fn flushGlobal(coff: *Coff, gmi: Node.GlobalMapIndex) !bool {
 
             const target = &comp.root_mod.resolved_target.result;
             const alignment = switch (comp.root_mod.optimize_mode) {
-                .Debug,
-                .ReleaseSafe,
-                .ReleaseFast,
+                .debug,
+                .safe,
+                .fast,
                 => target_util.defaultFunctionAlignment(target),
-                .ReleaseSmall => target_util.minFunctionAlignment(target),
+                .small => target_util.minFunctionAlignment(target),
             }.toStdMem();
             const parent_si = (try coff.pseudoSectionMapIndex(
                 .@".thunks",

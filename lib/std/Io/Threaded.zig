@@ -4,7 +4,7 @@ const builtin = @import("builtin");
 const native_os = builtin.os.tag;
 const is_windows = native_os == .windows;
 const is_darwin = native_os.isDarwin();
-const is_debug = builtin.mode == .Debug;
+const is_debug = builtin.mode == .debug;
 
 const std = @import("../std.zig");
 const Io = std.Io;
@@ -440,12 +440,12 @@ pub const UseFchmodat2 = if (have_fchmodat2 and !have_fchmodat_flags) enum {
 pub const apc_align = @max(default_fn_align, 2);
 
 const default_fn_align = switch (builtin.mode) {
-    .Debug, .ReleaseSafe, .ReleaseFast => switch (builtin.cpu.arch) {
+    .debug, .safe, .fast => switch (builtin.cpu.arch) {
         else => |arch| @compileError("Unsupported architecture: " ++ @tagName(arch)),
         .arm, .thumb => 4,
         .aarch64, .x86, .x86_64 => 16,
     },
-    .ReleaseSmall => 1,
+    .small => 1,
 };
 
 const Runnable = struct {
@@ -3858,7 +3858,26 @@ fn fileLength(userdata: ?*anyopaque, file: File) File.LengthError!u64 {
             }
         }
     } else if (is_windows) {
-        // TODO call NtQueryInformationFile and ask for only the size instead of "all"
+        var io_status_block: windows.IO_STATUS_BLOCK = undefined;
+        var info: windows.FILE.STANDARD_INFORMATION = undefined;
+        const syscall: Syscall = try .start();
+        while (true) switch (windows.ntdll.NtQueryInformationFile(
+            file.handle,
+            &io_status_block,
+            &info,
+            @sizeOf(windows.FILE.STANDARD_INFORMATION),
+            .Standard,
+        )) {
+            .SUCCESS => break syscall.finish(),
+            .INVALID_PARAMETER => |err| return syscall.ntstatusBug(err),
+            .ACCESS_DENIED => return syscall.fail(error.AccessDenied),
+            .CANCELLED => {
+                try syscall.checkCancel();
+                continue;
+            },
+            else => |s| return syscall.unexpectedNtstatus(s),
+        };
+        return @as(u64, @bitCast(info.EndOfFile));
     }
 
     const stat = try fileStat(t, file);
@@ -5053,7 +5072,7 @@ pub fn dirOpenFileWtf16(
             .VALID_FLAGS,
             .OPEN,
             .{
-                .IO = if (flags.follow_symlinks) .SYNCHRONOUS_NONALERT else .ASYNCHRONOUS,
+                .IO = .SYNCHRONOUS_NONALERT,
                 .NON_DIRECTORY_FILE = !allow_directory,
                 .OPEN_REPARSE_POINT = !flags.follow_symlinks,
             },
@@ -7119,9 +7138,10 @@ fn dirDeleteFileWasi(userdata: ?*anyopaque, dir: Dir, sub_path: []const u8) Dir.
     if (builtin.link_libc) return dirDeleteFilePosix(userdata, dir, sub_path);
     const t: *Threaded = @ptrCast(@alignCast(userdata));
     _ = t;
+    const wasi = std.os.wasi;
     const syscall: Syscall = try .start();
     while (true) {
-        const res = std.os.wasi.path_unlink_file(dir.handle, sub_path.ptr, sub_path.len);
+        const res = wasi.path_unlink_file(dir.handle, sub_path.ptr, sub_path.len);
         switch (res) {
             .SUCCESS => {
                 syscall.finish();
@@ -7131,11 +7151,35 @@ fn dirDeleteFileWasi(userdata: ?*anyopaque, dir: Dir, sub_path: []const u8) Dir.
                 try syscall.checkCancel();
                 continue;
             },
+            .ACCES, .PERM => |e| {
+                const original_error: Dir.DeleteFileError = switch (e) {
+                    .ACCES => error.AccessDenied,
+                    .PERM => error.PermissionDenied,
+                    else => unreachable,
+                };
+                var stat: wasi.filestat_t = undefined;
+                while (true) {
+                    try syscall.checkCancel();
+                    switch (wasi.path_filestat_get(dir.handle, .{}, sub_path.ptr, sub_path.len, &stat)) {
+                        .SUCCESS => {
+                            syscall.finish();
+                            break;
+                        },
+                        .INTR => continue,
+                        else => {
+                            syscall.finish();
+                            return original_error;
+                        },
+                    }
+                }
+                if (stat.filetype == .DIRECTORY)
+                    return error.IsDir
+                else
+                    return original_error;
+            },
             else => |e| {
                 syscall.finish();
                 switch (e) {
-                    .ACCES => return error.AccessDenied,
-                    .PERM => return error.PermissionDenied,
                     .BUSY => return error.FileBusy,
                     .FAULT => |err| return errnoBug(err),
                     .IO => return error.FileSystem,
@@ -8111,7 +8155,7 @@ fn dirReadLinkWindows(dir: Dir, sub_path: []const u8, buffer: []u8) Dir.ReadLink
         .{
             .DIRECTORY_FILE = false,
             .NON_DIRECTORY_FILE = false,
-            .IO = .ASYNCHRONOUS,
+            .IO = .SYNCHRONOUS_NONALERT,
             .OPEN_REPARSE_POINT = true,
         },
         null,
@@ -8177,7 +8221,7 @@ fn dirReadLinkWindows(dir: Dir, sub_path: []const u8, buffer: []u8) Dir.ReadLink
 
     var reparse_buf: [windows.MAXIMUM_REPARSE_DATA_BUFFER_SIZE]u8 align(@alignOf(windows.REPARSE_DATA_BUFFER)) = undefined;
     switch ((try deviceIoControl(&.{
-        .file = .{ .handle = result_handle, .flags = .{ .nonblocking = true } },
+        .file = .{ .handle = result_handle, .flags = .{ .nonblocking = false } },
         .code = .GET_REPARSE_POINT,
         .out = &reparse_buf,
     })).u.Status) {
@@ -12124,6 +12168,7 @@ fn posixConnectUnix(
                     .NOTDIR => return error.NotDir,
                     .ROFS => return error.ReadOnlyFileSystem,
                     .PERM => return error.PermissionDenied,
+                    .CONNREFUSED => return error.ConnectionRefused,
 
                     .BADF => |err| return errnoBug(err), // File descriptor used after closed.
                     .CONNABORTED => |err| return errnoBug(err),
@@ -18171,7 +18216,7 @@ fn fileMemoryMapCreate(
             error.Unseekable, error.Canceled, error.AccessDenied => |e| return e,
             error.OperationUnsupported => {},
             else => {
-                if (builtin.mode == .Debug)
+                if (builtin.mode == .debug)
                     std.log.warn("memory mapping failed with {t}, falling back to file operations", .{err});
             },
         }
@@ -18278,7 +18323,7 @@ fn createFileMap(
             .INVALID_VIEW_SIZE => |status| return windows.statusBug(status),
             else => |status| return windows.unexpectedStatus(status),
         }
-        if (builtin.mode == .Debug) {
+        if (builtin.mode == .debug) {
             const page_size = std.heap.pageSize();
             const alignment: Alignment = .fromByteUnits(page_size);
             assert(contents_len == alignment.forward(len));
@@ -18369,7 +18414,7 @@ fn fileMemoryMapDestroy(userdata: ?*anyopaque, mm: *File.MemoryMap) void {
             switch (posix.errno(posix.system.munmap(memory.ptr, memory.len))) {
                 .SUCCESS => {},
                 else => |e| {
-                    if (builtin.mode == .Debug)
+                    if (builtin.mode == .debug)
                         std.log.err("failed to unmap {d} bytes at {*}: {t}", .{ memory.len, memory.ptr, e });
                 },
             }
@@ -18969,7 +19014,7 @@ fn OpenFile(sub_path_w: []const u16, options: OpenFileOptions) OpenError!windows
             .{
                 .DIRECTORY_FILE = options.filter == .dir_only,
                 .NON_DIRECTORY_FILE = options.filter == .non_directory_only,
-                .IO = if (options.follow_symlinks) .SYNCHRONOUS_NONALERT else .ASYNCHRONOUS,
+                .IO = .SYNCHRONOUS_NONALERT,
                 .OPEN_REPARSE_POINT = !options.follow_symlinks,
             },
             null,
